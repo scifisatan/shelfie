@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Themed-icon layer (Android 13+): the shelf mark in one color. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <path android:fillColor="#FF000000" android:pathData="M37.57 42.22H39.43A3.1 3.1 0 0 1 42.53 45.32V65.16A3.1 3.1 0 0 1 39.43 68.26H37.57A3.1 3.1 0 0 1 34.47 65.16V45.32A3.1 3.1 0 0 1 37.57 42.22Z" />
+    <path android:fillColor="#FF000000" android:pathData="M47.49 34.78H49.35A3.1 3.1 0 0 1 52.45 37.88V65.16A3.1 3.1 0 0 1 49.35 68.26H47.49A3.1 3.1 0 0 1 44.39 65.16V37.88A3.1 3.1 0 0 1 47.49 34.78Z" />
+    <path android:fillColor="#FF000000" android:pathData="M57.41 47.18H59.27A3.1 3.1 0 0 1 62.37 50.28V65.16A3.1 3.1 0 0 1 59.27 68.26H57.41A3.1 3.1 0 0 1 54.31 65.16V50.28A3.1 3.1 0 0 1 57.41 47.18Z" />
+    <path android:fillColor="#FF000000" android:pathData="M63.69 39.99L65.48 39.48A3.1 3.1 0 0 1 69.31 41.60L75.46 63.06A3.1 3.1 0 0 1 73.34 66.89L71.55 67.41A3.1 3.1 0 0 1 67.72 65.28L61.56 43.82A3.1 3.1 0 0 1 63.69 39.99Z" />
+    <path android:fillColor="#FF000000" android:pathData="M33.54 68.26H73.84A2.79 2.79 0 0 1 76.63 71.05V71.05A2.79 2.79 0 0 1 73.84 73.84H33.54A2.79 2.79 0 0 1 30.75 71.05V71.05A2.79 2.79 0 0 1 33.54 68.26Z" />
+</vector>

@@ -72,7 +72,13 @@ fun CreateListSheet(
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 ListType.all.forEach { t ->
-                    FilterChip(selected = t == type, onClick = { type = t }, label = { Text(t.label) })
+                    run {
+                        val accent = app.shelfie.ui.components.categoryAccent((t as? app.shelfie.model.ListType.Single)?.category)
+                        FilterChip(
+                            selected = t == type, onClick = { type = t }, label = { Text(t.label) },
+                            colors = androidx.compose.material3.FilterChipDefaults.filterChipColors(selectedContainerColor = accent.container, selectedLabelColor = accent.onContainer),
+                        )
+                    }
                 }
             }
             Row(

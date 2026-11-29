@@ -69,18 +69,19 @@ fun CategoryBadge(type: ListType, modifier: Modifier = Modifier, size: Dp = 48.d
             Category.PLACES -> MaterialShapes.Pentagon
         }
     }
+    val accent = categoryAccent((type as? ListType.Single)?.category)
     Box(
         modifier = modifier
             .size(size)
             .clip(polygon.toShape())
-            .background(MaterialTheme.colorScheme.primaryContainer),
+            .background(accent.container),
         contentAlignment = Alignment.Center,
     ) {
         Text(
             type.label.first().toString(),
             style = if (size >= 48.dp) MaterialTheme.typography.titleMedium else MaterialTheme.typography.labelLarge,
             fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.onPrimaryContainer,
+            color = accent.onContainer,
         )
     }
 }
@@ -275,4 +276,19 @@ fun StatusPill(category: Category?, status: ItemStatus, modifier: Modifier = Mod
         else -> scheme.surfaceContainerHighest to scheme.onSurfaceVariant
     }
     Pill(statusLabel(category, status), modifier, container, content)
+}
+
+/** The brand accent for [category]; mixed lists (null) and the rest use the primary accent. */
+@Composable
+fun categoryAccent(category: Category?): app.shelfie.ui.theme.CategoryAccent {
+    val colors = app.shelfie.ui.theme.LocalCategoryColors.current
+    return when (category) {
+        Category.MOVIES -> colors.movies
+        Category.TV, Category.ANIME -> colors.shows
+        Category.BOOKS, Category.MANGA -> colors.books
+        Category.ALBUMS, Category.PODCASTS -> colors.music
+        Category.GAMES, Category.BOARD_GAMES -> colors.games
+        Category.PLACES -> colors.places
+        Category.WINES, Category.BEERS, Category.LINKS, null -> colors.other
+    }
 }

@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.Shelfie" parent="android:Theme.Material.NoActionBar" />
+    <style name="Theme.Shelfie" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/shelfie_background</item>
+    </style>
 
     <!-- The share target: no window of its own, only the bottom sheet over the app that shared. -->
     <style name="Theme.Shelfie.Share" parent="android:Theme.Material.NoActionBar">

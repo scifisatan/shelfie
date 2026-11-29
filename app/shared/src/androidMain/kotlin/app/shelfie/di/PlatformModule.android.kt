@@ -18,5 +18,6 @@ actual val platformModule: Module = module {
     single { HttpPlatform() }
     single { app.shelfie.data.AndroidAppLock(androidContext()) }
     single<app.shelfie.data.AppLock> { get<app.shelfie.data.AndroidAppLock>() }
+    single<app.shelfie.data.AppearanceSettings> { app.shelfie.data.AndroidAppearance(androidContext()) }
     single<app.shelfie.data.account.TokenStore> { app.shelfie.data.account.KeystoreTokenStore(androidContext()) }
 }

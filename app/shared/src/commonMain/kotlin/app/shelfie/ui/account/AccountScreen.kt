@@ -69,6 +69,7 @@ class AccountViewModel(
     api: AccountApi,
     private val backup: BackupService,
     val appLock: AppLock,
+    val appearance: app.shelfie.data.AppearanceSettings,
 ) : ViewModel() {
     val state: StateFlow<AccountState> = account.state
     val apiBaseUrl = api.baseUrl
@@ -171,6 +172,18 @@ fun AccountScreen(viewModel: AccountViewModel = koinViewModel()) {
                 }
             }
             DataSection(viewModel)
+            if (viewModel.appearance.wallpaperColorsSupported) {
+                val wallpaper by viewModel.appearance.useWallpaperColors.collectAsState()
+                Text("Appearance", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+                Card(shape = MaterialTheme.shapes.extraLarge) {
+                    ListItem(
+                        headlineContent = { Text("Use wallpaper colors") },
+                        supportingContent = { Text("Match the app to your wallpaper instead of the Shelfie colors.") },
+                        trailingContent = { Switch(checked = wallpaper, onCheckedChange = viewModel.appearance::setUseWallpaperColors) },
+                        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                    )
+                }
+            }
             if (viewModel.appLock.supported) {
                 val lockOn by viewModel.appLock.enabled.collectAsState()
                 Text("Privacy", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)

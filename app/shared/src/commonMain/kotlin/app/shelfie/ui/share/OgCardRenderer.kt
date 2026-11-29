@@ -160,7 +160,7 @@ class OgCardRenderer {
         const val WIDTH = 1200
         const val HEIGHT = 630
         /** Bump when the card's look changes, so published lists re-render and re-upload. */
-        const val VERSION = 3
+        const val VERSION = 4
         private const val MAX_COVERS = 4
         private const val PADDING = 64f
         private const val TEXT_COLUMN = 560

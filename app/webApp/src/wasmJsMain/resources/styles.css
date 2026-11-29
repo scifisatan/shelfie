@@ -4,8 +4,8 @@ html, body {
     margin: 0;
     padding: 0;
     overflow: hidden;
-    background: #fff8f6;
+    background: #fdf7ff;
 }
 @media (prefers-color-scheme: dark) {
-    html, body { background: #1a110f; }
+    html, body { background: #141318; }
 }

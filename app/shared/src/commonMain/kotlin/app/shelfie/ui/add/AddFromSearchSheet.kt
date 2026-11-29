@@ -131,7 +131,13 @@ fun AddFromSearchSheet(
                     modifier = Modifier.padding(top = 8.dp),
                 ) {
                     items(state.categories, key = { it.key }) { c ->
-                        FilterChip(selected = c == state.category, onClick = { viewModel.setCategory(c) }, label = { Text(c.label) })
+                        run {
+                            val accent = app.shelfie.ui.components.categoryAccent(c)
+                            FilterChip(
+                                selected = c == state.category, onClick = { viewModel.setCategory(c) }, label = { Text(c.label) },
+                                colors = androidx.compose.material3.FilterChipDefaults.filterChipColors(selectedContainerColor = accent.container, selectedLabelColor = accent.onContainer),
+                            )
+                        }
                     }
                 }
             }
