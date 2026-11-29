@@ -267,8 +267,8 @@ Not checked: the iOS targets. Known gaps: the lock doesn't hide the app's thumbn
 previews of sites that block bots return only the URL; restoring doesn't bring back TV seasons until
 an item's details are refreshed.
 
-**Backend changed:** the Worker has the new `/v1/preview` route, so run `npm run deploy` (or
-`npx wrangler deploy`) to update the deployed Worker. No new D1 migration in M5 (M4 added
+**Backend changed:** the Worker has the new `/v1/preview` route, so run `npx wrangler deploy` (in `backend/`)
+to update the deployed Worker. No new D1 migration in M5 (M4 added
 `0004_auth_sync.sql`; if the deployed D1 predates M4, apply migrations with
 `npx wrangler d1 migrations apply shelfie --remote`).
 
