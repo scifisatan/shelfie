@@ -55,6 +55,11 @@ class ShelfieApi(private val client: HttpClient, private val config: ApiConfig) 
         client.get("$base/v1/preview") { parameter("url", url) }
     }
 
+    /** A published list's name, type and items, for "Add to my shelf" (backend/src/publicLists.ts sharedListJson). */
+    suspend fun sharedList(slug: String): ApiResult<SharedList> = call {
+        client.get("$base/v1/shared/${slug.encodeURLPathPart()}")
+    }
+
     private suspend inline fun <reified T> call(request: () -> HttpResponse): ApiResult<T> {
         val response = try {
             request()
@@ -75,6 +80,21 @@ class ShelfieApi(private val client: HttpClient, private val config: ApiConfig) 
         return ApiResult(response.body(), response.headers["x-shelfie-cache"])
     }
 }
+
+@Serializable
+data class SharedList(val name: String, val category: String, val owner: String? = null, val items: List<SharedItem> = emptyList())
+
+@Serializable
+data class SharedItem(
+    val title: String,
+    val category: String,
+    val subtitle: String? = null,
+    val year: Int? = null,
+    val imageUrl: String? = null,
+    val link: String? = null,
+    val externalId: String? = null,
+    val source: String? = null,
+)
 
 @Serializable
 data class LinkMatch(val source: String, val externalId: String, val category: String)

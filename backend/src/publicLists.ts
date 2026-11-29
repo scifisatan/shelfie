@@ -16,6 +16,7 @@ export type PublishOptions = { showNotes: boolean; showRatings: boolean; showSta
 
 export interface PublicListInfo { listId: string; slug: string; options: PublishOptions; updatedAt: number }
 
+const MARKETING_URL = "https://shelfie-landing.abi-stha-129.workers.dev";
 const BASE62 = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
 
 /** 10 random base62 characters (~59 bits), rejection-sampled so every character is equally likely. */
@@ -147,6 +148,28 @@ export async function publicListItems(db: D1Database, list: PageList): Promise<P
   return results;
 }
 
+/** What "Add to my shelf" copies: the list's name and type plus each item's catalog fields. The visitor's copy
+ * starts fresh, so statuses, ratings and notes are never included. */
+export async function sharedListJson(db: D1Database, list: PageList) {
+  const { results } = await db
+    .prepare(
+      `SELECT title, subtitle, year, image_url, link, external_id, source, category FROM item
+       WHERE user_id = ? AND list_id = ? AND deleted = 0
+       ORDER BY pinned DESC, position, created_at LIMIT 1000`,
+    )
+    .bind(list.user_id, list.list_id)
+    .all<{ title: string; subtitle: string | null; year: number | null; image_url: string | null; link: string | null; external_id: string | null; source: string | null; category: string }>();
+  return {
+    name: list.name,
+    category: list.category,
+    owner: list.owner?.trim().split(/\s+/)[0] ?? null,
+    items: results.map((i) => ({
+      title: i.title, category: i.category, subtitle: i.subtitle, year: i.year, imageUrl: safeUrl(i.image_url),
+      link: i.link, externalId: i.external_id, source: i.source,
+    })),
+  };
+}
+
 const LABELS: Record<string, [string, string | null, string]> = {
   movies: ["Not started", "Watching", "Watched"], tv: ["Not started", "Watching", "Watched"],
   books: ["Not started", "Reading", "Read"], games: ["Not started", "Playing", "Played"],
@@ -234,6 +257,8 @@ li img,.ph{width:56px;height:84px;flex:none;object-fit:cover;border-radius:12px;
 footer{margin-top:32px;text-align:center;color:var(--on-surface-v);font-size:14px}
 footer a{display:inline-block;margin-left:4px;background:var(--primary);color:var(--on-primary);border-radius:999px;padding:6px 14px;font-weight:600;text-decoration:none}
 a{color:var(--primary)}
+.cta{display:inline-flex;align-items:center;gap:8px;margin-top:18px;background:var(--on-hero);color:var(--hero);border-radius:999px;padding:12px 22px;font:800 15px/1 "Figtree",system-ui,sans-serif;text-decoration:none}
+.cta:hover{filter:brightness(1.1)}.cta-note{margin:8px 0 0;font-size:13px;opacity:.8}
 @media (max-width:520px){.covers{grid-template-columns:repeat(4,1fr)}.covers img:nth-child(n+5){display:none}}
 `;
 
@@ -244,7 +269,7 @@ const BRAND_HEAD = `<meta name="theme-color" content="#6649BD">
 <link rel="preload" href="/fonts/unbounded_extrabold.ttf" as="font" type="font/ttf" crossorigin>
 <style>${STYLE}</style>`;
 
-export function renderPublicList(list: PageList, items: PageItem[], origin: string, appName: string, pageUrl: string): string {
+export function renderPublicList(list: PageList, items: PageItem[], origin: string, appName: string, pageUrl: string, slug: string): string {
   const opts: PublishOptions = { showNotes: false, showRatings: true, showStatuses: true, ...JSON.parse(list.options) };
   const owner = list.owner?.trim().split(/\s+/)[0] ?? null; // first name only
   const count = items.length === 1 ? "1 item" : `${items.length} items`;
@@ -289,9 +314,11 @@ ${BRAND_HEAD}</head><body><main>
 ${covers.length ? `<div class="covers">${covers.slice(0, 6).map((u) => `<img src="${escapeHtml(u)}" alt="" referrerpolicy="no-referrer">`).join("")}</div>` : ""}
 <h1>${title}</h1>
 <div class="meta">${avatar && owner ? `<img src="${escapeHtml(avatar)}" alt="" referrerpolicy="no-referrer">` : ""}<span>${owner ? `${escapeHtml(owner)} · ` : ""}${count}</span></div>
+${items.length ? `<a class="cta" href="${escapeHtml(origin)}/add/${escapeHtml(slug)}">＋ Add to my shelf</a>
+<p class="cta-note">Copies all ${count} into your own ${escapeHtml(appName)}. No account needed.</p>` : ""}
 </section>
 ${items.length ? `<ul>${rows}</ul>` : `<p class="empty">This list is empty.</p>`}
-<footer>Made with <a href="${escapeHtml(origin)}/">${escapeHtml(appName)}</a></footer>
+<footer>Made with <a href="${escapeHtml(MARKETING_URL)}">${escapeHtml(appName)}</a></footer>
 </main></body></html>`;
 }
 
@@ -299,5 +326,5 @@ export function renderNotFound(origin: string, appName: string): string {
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex"><title>List not found · ${escapeHtml(appName)}</title>${BRAND_HEAD}</head>
 <body><main><section class="hero"><span class="brand">${escapeHtml(appName)}</span><h1>This list isn't available</h1><p>The link may be wrong, or the owner made the list private.</p></section>
-<footer>Made with <a href="${escapeHtml(origin)}/">${escapeHtml(appName)}</a></footer></main></body></html>`;
+<footer>Made with <a href="${escapeHtml(MARKETING_URL)}">${escapeHtml(appName)}</a></footer></main></body></html>`;
 }

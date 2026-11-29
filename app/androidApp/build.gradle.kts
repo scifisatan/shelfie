@@ -1,3 +1,4 @@
+import java.net.URI
 import java.util.Properties
 
 plugins {
@@ -22,6 +23,10 @@ android {
         versionCode = providers.gradleProperty("app.versionCode").get().toInt()
         versionName = providers.gradleProperty("app.versionName").get()
         resValue("string", "app_name", appName)
+        // Host for the "Add to my shelf" App Link: the deployed Worker from api.baseUrl.
+        manifestPlaceholders["linkHost"] = providers.gradleProperty("api.baseUrl").orNull
+            ?.let { runCatching { URI(it.trim()).host }.getOrNull() }
+            ?.takeIf { it.isNotEmpty() } ?: "shelfie.invalid"
     }
     buildFeatures {
         compose = true

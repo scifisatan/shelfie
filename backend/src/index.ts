@@ -14,7 +14,7 @@ import { createContext, ProviderError } from "./providers/types";
 import { ItemParams, ItemQuery, SearchQuery, type SearchResponse } from "./schema";
 import { fetchPreview, PreviewError } from "./preview";
 import {
-  MAX_OG_BYTES, imageType, ogImage, saveOgImage, myPublicLists, publicListBySlug, publicListItems, publish, PublishBody, PublishError, renderNotFound, renderPublicList,
+  MAX_OG_BYTES, imageType, ogImage, saveOgImage, myPublicLists, publicListBySlug, publicListItems, publish, PublishBody, sharedListJson, PublishError, renderNotFound, renderPublicList,
   unpublish, type PublicListInfo,
 } from "./publicLists";
 
@@ -380,9 +380,40 @@ app.get("/l/:slug", async (c) => {
   const hit = await edge?.match(key);
   if (hit) return new Response(hit.body, hit);
   const items = await publicListItems(c.env.DB, list);
-  const res = html(renderPublicList(list, items, origin, c.env.APP_NAME, `${origin}/l/${c.req.param("slug")}`), 200, 60);
+  const res = html(renderPublicList(list, items, origin, c.env.APP_NAME, `${origin}/l/${c.req.param("slug")}`, c.req.param("slug")), 200, 60);
   if (edge) c.executionCtx.waitUntil(edge.put(key, res.clone()));
   return res;
+});
+
+// ---- "Add to my shelf" ----
+
+/** A published list as JSON, for the app's import. Public like the page itself (no auth, no owner ids). */
+app.get("/v1/shared/:slug", async (c) => {
+  const list = await publicListBySlug(c.env.DB, c.req.param("slug"));
+  if (!list) return c.json({ error: "not_found" }, 404);
+  c.header("Cache-Control", "public, max-age=60");
+  return c.json(await sharedListJson(c.env.DB, list));
+});
+
+/**
+ * The page's "Add to my shelf" link. With the Android app installed, the App Link for /add/* opens it before
+ * this runs. Otherwise the web app takes over (it reads ?add= on start and imports the list).
+ */
+app.get("/add/:slug", (c) => {
+  const slug = c.req.param("slug");
+  if (!/^[0-9A-Za-z]{10}$/.test(slug)) return c.redirect("/", 302);
+  return c.redirect(`/?add=${slug}`, 302);
+});
+
+/** Android App Links verification for /add/*. Fingerprints come from the ANDROID_CERT_SHA256 var (comma-separated). */
+app.get("/.well-known/assetlinks.json", (c) => {
+  const fingerprints = (c.env.ANDROID_CERT_SHA256 ?? "").split(",").map((f) => f.trim().toUpperCase()).filter(Boolean);
+  c.header("Cache-Control", "public, max-age=3600");
+  return c.json(
+    fingerprints.length
+      ? [{ relation: ["delegate_permission/common.handle_all_urls"], target: { namespace: "android_app", package_name: c.env.ANDROID_PACKAGE ?? "app.shelfie", sha256_cert_fingerprints: fingerprints } }]
+      : [],
+  );
 });
 
 app.notFound((c) => c.json({ error: "not_found" }, 404));

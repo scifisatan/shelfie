@@ -5,6 +5,8 @@ interface __BaseEnv_Env {
 	DB: D1Database;
 	ASSETS: Fetcher;
 	APP_NAME: "Shelfie";
+	ANDROID_PACKAGE: "app.shelfie";
+	ANDROID_CERT_SHA256: string;
 }
 declare namespace Cloudflare {
 	interface GlobalProps {
@@ -17,7 +19,7 @@ type StringifyValues<EnvType extends Record<string, unknown>> = {
 	[Binding in keyof EnvType]: EnvType[Binding] extends string ? EnvType[Binding] : string;
 };
 declare namespace NodeJS {
-	interface ProcessEnv extends StringifyValues<Pick<Cloudflare.Env, "APP_NAME">> {}
+	interface ProcessEnv extends StringifyValues<Pick<Cloudflare.Env, "APP_NAME" | "ANDROID_PACKAGE" | "ANDROID_CERT_SHA256">> {}
 }
 declare module "*.txt" {
 	const value: string;

@@ -148,6 +148,11 @@ fun App() {
                 composable<TimelineRoute> { TimelineScreen(onOpenItem = openItem) }
                 composable<AccountRoute> { AccountScreen() }
             }
+            // "Add to my shelf" from a public list page: import, then open the new list on the Lists tab.
+            app.shelfie.ui.shared.SharedListImportHost(onOpenList = { listId ->
+                currentTab = TopLevelDestination.LISTS
+                navController.navigate(ListRoute(listId)) { launchSingleTop = true }
+            })
         }
     }
 }

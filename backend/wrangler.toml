@@ -10,6 +10,10 @@ compatibility_flags = ["nodejs_compat"]
 
 [vars]
 APP_NAME = "Shelfie"
+# Android App Links ("Add to my shelf" opens the app). SHA-256 of the APK signing cert(s), comma-separated:
+#   keytool -list -v -keystore ~/.android/debug.keystore -alias androiddebugkey -storepass android | grep SHA256
+ANDROID_PACKAGE = "app.shelfie"
+ANDROID_CERT_SHA256 = "7C:30:F4:52:E6:53:4A:19:D8:A1:8D:01:CB:CC:1E:A5:07:94:94:DE:5C:D0:A5:D0:79:57:90:02:4A:65:90:1B"
 
 # The Compose Multiplatform wasm web app, built with:
 #   cd ../app && ./gradlew :webApp:wasmJsBrowserDistribution
@@ -18,7 +22,7 @@ APP_NAME = "Shelfie"
 directory = "../app/webApp/build/dist/wasmJs/productionExecutable"
 binding = "ASSETS"
 not_found_handling = "single-page-application"
-run_worker_first = ["/v1/*", "/health", "/l/*"]
+run_worker_first = ["/v1/*", "/health", "/l/*", "/add/*", "/.well-known/*"]
 
 [[d1_databases]]
 binding = "DB"

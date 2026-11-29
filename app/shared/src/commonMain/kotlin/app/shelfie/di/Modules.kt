@@ -50,6 +50,7 @@ val dataModule = module {
     single { AccountRepository(get(), get(), get(), get()) }
     single { app.shelfie.data.backup.BackupService(get(), get()) }
     single { app.shelfie.ui.share.OgCardRenderer() }
+    single { app.shelfie.data.shared.SharedListImporter(get(), get(), get(), get()) }
     single { app.shelfie.data.account.PublicListRepository(get(), get(), get(), get(), get()) }
 }
 
