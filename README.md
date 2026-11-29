@@ -180,6 +180,26 @@ Only Workers Free plan features are used: Workers, static assets, the Cache API 
 `wrangler.toml` has a placeholder D1 `database_id`, and nothing is deployed yet.
 Run `npm run cf-typegen` after editing `wrangler.toml` to regenerate `worker-configuration.d.ts`.
 
+## Architecture decision: the Worker is the only provider gateway
+
+Every category (movies, TV, games, books, anime, music, podcasts, places, and later ones such as
+Spotify, Apple Music or Google Places) is searched through the Worker. The app never calls a
+provider directly, and there is no direct-to-provider fallback. Reasons:
+
+- Most good providers need secrets that can't ship in an app (Spotify client secret, Apple Music
+  signed developer token, Google Places billing key, TMDB, RAWG, BoardGameGeek).
+- Keyless providers (OpenStreetMap/Photon, MusicBrainz) expect light, cached traffic; one caching
+  server respects that, many devices calling directly would not.
+- One normalization layer (`CatalogItem`) for all platforms, and providers can be swapped or added
+  without an app update.
+- Shared caching (edge + D1) keeps quota and cost down.
+
+Working without the backend means: all user data (lists, items, notes, ratings, timeline, tags) is
+on the device and works offline and signed out; past searches and details are cached on the device
+(`remote_cache`); manual add works in every category. Only searching for new items needs the Worker.
+Current choices: music via iTunes Search (free, no key; Spotify can be added server-side later),
+places via Photon/OSM (Google Places only if quality demands it and the cost is accepted).
+
 ## Google sign-in and sync (M4)
 
 Sign-in is optional; the app works fully signed out. Auth is hand-rolled on WebCrypto + D1 (no auth
