@@ -1,0 +1,6 @@
+{
+  // Static-only Worker for the Shelfie marketing page. Separate from the app worker ("shelfie").
+  "name": "shelfie-landing",
+  "compatibility_date": "2026-11-20",
+  "assets": { "directory": "./public" }
+}

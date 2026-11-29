@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Shelfie: every list, one shelf</title>
+<meta name="description" content="Shelfie keeps your movies, TV shows, books, games, anime, manga, podcasts and more in tidy lists. Free on the web, Android coming soon, works without an account.">
+<meta property="og:title" content="Shelfie: every list you love, on one shelf">
+<meta property="og:description" content="Track what you watch, read, play and listen to in one app.">
+<link rel="icon" href="favicon.svg">
+<style>
+/* VOICE warm, plain, honest: describe the app as it is, no hard sell
+   IDEA a tidy shelf: each section is one shelf holding one real screen of the app
+   PICTURE real screenshots of the app in a simple phone frame standing on a plum shelf
+   COLOUR lilac #C9B8FF field, plum #1F1048 ink and shelves, butter, pink, mint, sky as quiet accents
+   TYPE Unbounded 800 for headlines, Figtree for everything else (brand fonts, bundled)
+   LAYOUT lilac hero, how-it-works with screens, categories, sharing, privacy, extras, CTA; stacks under 760px */
+@font-face{font-family:Unbounded;src:url(fonts/unbounded_extrabold.ttf) format("truetype");font-weight:800;font-display:swap}
+@font-face{font-family:Figtree;src:url(fonts/figtree_regular.ttf) format("truetype");font-weight:400;font-display:swap}
+@font-face{font-family:Figtree;src:url(fonts/figtree_semibold.ttf) format("truetype");font-weight:600;font-display:swap}
+@font-face{font-family:Figtree;src:url(fonts/figtree_extrabold.ttf) format("truetype");font-weight:800;font-display:swap}
+:root{color-scheme:light dark;--bg:light-dark(#FDF7FF,#141318);--ink:light-dark(#1F1048,#E6E1E9);--mute:light-dark(#4F4A5C,#CAC4D0);--card:light-dark(#FFFFFF,#211F26);--line:light-dark(#E6DEF2,#36343B);--soft:light-dark(#F2ECFA,#1B1A20);
+--lilac:#C9B8FF;--plum:#1F1048;--butter:#FFE38A;--pink:#FFB3D1;--mint:#9EEBCB;--sky:#A8D8FF}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 Figtree,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Unbounded,Figtree,sans-serif;font-weight:800;letter-spacing:-.025em;line-height:1.05;margin:0;text-wrap:balance}
+h2{font-size:clamp(30px,4vw,46px);margin-bottom:14px}
+h3{font-family:Figtree,sans-serif;font-size:21px;letter-spacing:-.01em;margin-bottom:6px}
+p{margin:0 0 12px;max-width:62ch}
+a{color:inherit}
+img{display:block;max-width:100%}
+.band{padding:clamp(40px,6vw,96px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+.lead{font-size:19px;color:var(--mute);margin-bottom:32px}
+.btn{display:inline-flex;align-items:center;min-height:52px;padding:0 26px;border-radius:99px;background:var(--plum);color:#fff;font-weight:800;font-size:17px;text-decoration:none;border:3px solid var(--plum);transition:transform .2s}
+.btn.ghost{background:transparent;color:var(--plum)}
+@media(hover:hover){.btn:hover{transform:translateY(-2px)}}
+.btn:focus-visible,a:focus-visible{outline:3px solid var(--butter);outline-offset:3px}
+
+.hero{background:var(--lilac);color:var(--plum);padding-top:20px;padding-bottom:0;position:relative;overflow:hidden}
+.hero::before{content:"";position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0 52px,rgba(255,255,255,.14) 52px 104px);pointer-events:none}
+nav{position:relative;display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;max-width:1240px;margin:0 auto 24px}
+nav img{height:40px;width:auto}
+nav .links{display:flex;gap:6px;flex-wrap:wrap}
+nav .links a{font-weight:600;text-decoration:none;padding:10px 14px;border-radius:99px;min-height:44px;display:inline-flex;align-items:center}
+nav .links a:hover{background:rgba(255,255,255,.4)}
+nav .links a.cta{background:var(--plum);color:#fff}
+.hero .wrap{position:relative;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(24px,4vw,56px);align-items:end}
+.hero .copy{padding-bottom:clamp(40px,6vw,96px)}
+.hero h1{font-size:clamp(40px,5.6vw,72px);margin:12px 0 22px}
+.hero .copy p{font-size:20px;max-width:30em}
+.cta-row{display:flex;flex-wrap:wrap;gap:12px;margin:26px 0 16px}
+.small{font-size:15px;opacity:.85}
+
+/* phone frame around a real screenshot */
+.stage{position:relative;display:flex;justify-content:center;align-items:flex-end;gap:clamp(12px,2vw,28px);padding:0 4%}
+.stage::after{content:"";position:absolute;left:-10%;right:-40%;bottom:0;height:24px;background:var(--plum);border-radius:14px 0 0 0}
+.ph{position:relative;z-index:1;background:var(--plum);border-radius:38px 38px 0 0;padding:10px 10px 0;box-shadow:0 24px 50px rgba(31,16,72,.3);margin-bottom:24px}
+.ph img{border-radius:29px 29px 0 0;width:100%;height:auto;background:#FDF7FF}
+.ph.main{width:clamp(240px,24vw,320px)}
+.ph.back{width:clamp(180px,18vw,250px);opacity:.96}
+.ph.full{border-radius:34px;padding:10px;margin:0}
+.ph.full img{border-radius:25px}
+
+.steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(16px,3vw,40px)}
+.step .n{width:40px;height:40px;border-radius:50%;background:var(--k);border:2.5px solid var(--plum);color:#1F1048;display:grid;place-items:center;font:800 17px Unbounded,sans-serif;margin-bottom:14px}
+.step p{color:var(--mute);font-size:16px}
+.step .shot{margin-top:18px;background:var(--k);border-radius:28px;padding:22px 22px 0;display:flex;justify-content:center;overflow:hidden;height:420px;align-items:flex-start}
+.step .shot .ph{width:min(250px,100%);margin:0;box-shadow:0 14px 30px rgba(31,16,72,.25)}
+
+.cats{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px}
+.cat{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:16px 18px;border-left:8px solid var(--k)}
+.cat b{display:block;font-size:18px}
+.cat small{color:var(--mute);font-size:14px;display:block;margin-top:2px}
+.src{margin-top:18px;font-size:15px;color:var(--mute)}
+
+.share{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(24px,5vw,64px);align-items:center}
+.share .vis{background:var(--pink);border-radius:28px;padding:clamp(18px,3vw,36px);display:grid;gap:18px;justify-items:center}
+.share .vis img{border-radius:16px;border:3px solid var(--plum);box-shadow:8px 8px 0 var(--plum);background:#fff}
+.share .vis .og{width:100%;max-width:520px}
+.share .vis .si{width:min(300px,80%)}
+.cap{font-size:14px;color:#1F1048;font-weight:600;text-align:center}
+.checks{list-style:none;padding:0;margin:16px 0 0}
+.checks li{padding-left:30px;position:relative;margin-bottom:8px}
+.checks li::before{content:"";position:absolute;left:0;top:5px;width:18px;height:18px;border-radius:6px;background:var(--mint);border:2px solid var(--plum)}
+
+.priv{background:var(--mint);color:#1F1048}
+.priv .wrap{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:clamp(24px,5vw,64px);align-items:start}
+.priv .lead{color:#1F1048;opacity:.85}
+.pl{list-style:none;padding:0;margin:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.pl li{background:#fff;border:3px solid #1F1048;border-radius:22px;padding:18px}
+.pl b{display:block;font-size:18px;margin-bottom:4px}.pl span{font-size:15px;color:#3A3550}
+
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.cell{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:22px}
+.cell .ic{width:44px;height:44px;border-radius:14px;border:2.5px solid var(--plum);display:grid;place-items:center;margin-bottom:14px;background:var(--k)}
+.cell .ic svg{width:22px;height:22px;stroke:#1F1048;fill:none;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.cell p{color:var(--mute);font-size:16px;margin:0}
+.desk{margin-top:40px;border-radius:20px;border:3px solid var(--plum);overflow:hidden;box-shadow:0 20px 40px rgba(31,16,72,.15)}
+.desk .top{height:30px;background:var(--plum);display:flex;gap:7px;align-items:center;padding:0 12px}
+.desk .top i{width:10px;height:10px;border-radius:50%;background:var(--lilac)}
+
+.final{background:var(--lilac);color:var(--plum);text-align:center}
+.final h2{font-size:clamp(34px,5vw,58px)}
+.final p{margin:0 auto 24px;font-size:19px}
+.final .cta-row{justify-content:center}
+footer{background:var(--plum);color:#E8E0FF;font-size:15px}
+footer .wrap{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
+
+@media(max-width:960px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.steps{grid-template-columns:minmax(0,1fr)}.step{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px;align-items:start}.step .shot{margin-top:0}}
+@media(max-width:760px){
+ .hero .wrap,.share,.priv .wrap{grid-template-columns:minmax(0,1fr)}
+ .hero .copy{padding-bottom:8px}
+ nav .links a:not(.cta){display:none}
+ .step{grid-template-columns:minmax(0,1fr)}
+}
+@media(max-width:520px){.grid,.pl{grid-template-columns:minmax(0,1fr)}.ph.back{display:none}.step .shot{height:380px}}
+</style></head><body>
+
+<header class="band hero">
+ <nav aria-label="Main">
+  <a href="#top" aria-label="Shelfie home"><img src="lockup-lilac.svg" alt="Shelfie"></a>
+  <div class="links"><a href="#how">How it works</a><a href="#what">What fits</a><a href="#private">Privacy</a><a class="cta" href="https://shelfie.abi-stha-129.workers.dev">Open Shelfie</a></div>
+ </nav>
+ <div class="wrap" id="top">
+  <div class="copy">
+   <h1>Every list you love, on one shelf.</h1>
+   <p>Films to watch, books to read, games to play, albums to try. Shelfie keeps them in simple lists, so you always know what's next and what you've finished.</p>
+   <div class="cta-row">
+    <a class="btn" href="https://shelfie.abi-stha-129.workers.dev">Open Shelfie on the web</a>
+   </div>
+   <p class="small">Free on the web. No account needed to start. Android app coming soon.</p>
+  </div>
+  <div class="stage">
+   <div class="ph main"><img src="shots/list.png" alt="A Shelfie list called Weekend queue with items and their statuses"></div>
+  </div>
+ </div>
+</header>
+
+<section class="band" id="how"><div class="wrap">
+ <h2>How it works</h2>
+ <p class="lead">Make a list, add things to it, and keep track as you get through them.</p>
+ <div class="steps">
+  <div class="step" style="--k:var(--butter)"><div><span class="n">1</span><h3>Make a list</h3><p>Pick a category and give it a name. Group lists into folders and pin the ones you use most.</p></div><div class="shot"><div class="ph full"><img src="shots/home.png" alt="Lists screen" loading="lazy"></div></div></div>
+  <div class="step" style="--k:var(--pink)"><div><span class="n">2</span><h3>Search and add</h3><p>Type a title and pick it from the results. The cover, year and details come with it. You can always add something by hand.</p></div><div class="shot"><div class="ph full"><img src="shots/search.png" alt="Adding an item by searching" loading="lazy"></div></div></div>
+  <div class="step" style="--k:var(--sky)"><div><span class="n">3</span><h3>Keep track</h3><p>Set a status and rate it out of five with half stars. Add tags and notes, then filter and sort a list however you like.</p></div><div class="shot"><div class="ph full"><img src="shots/detail.png" alt="An item's detail screen with status, rating and tags" loading="lazy"></div></div></div>
+ </div>
+</div></section>
+
+<section class="band" id="what" style="background:var(--soft)"><div class="wrap">
+ <h2>Room for whatever you're into.</h2>
+ <p class="lead">Each category speaks its own language, so a book is "Reading" and a game is "Playing". Dramas live under TV shows, and webtoons under Manga.</p>
+ <div class="cats" id="cats"></div>
+ <p class="src">Search uses TMDB for movies and TV, Open Library for books, RAWG for video games, AniList for anime and manga, Apple for podcasts and albums, and OpenStreetMap for places. Everything else you add by hand.</p>
+</div></section>
+
+<section class="band priv" id="private"><div class="wrap">
+ <div>
+  <h2>Yours, even without an account.</h2>
+  <p class="lead">Open the app and start adding. Nothing waits on a sign-up or a connection.</p>
+ </div>
+ <ul class="pl">
+  <li><b>No account to start</b><span>Your lists stay on your device. Sign in with Google only if you want sync.</span></li>
+  <li><b>Sync when you want it</b><span>Signed in, your shelf follows you between your phone and the web.</span></li>
+  <li><b>Back up to a file</b><span>Export everything as a JSON backup and restore it whenever you like.</span></li>
+  <li><b>App lock, coming to Android</b><span>The Android app will let you keep Shelfie behind your fingerprint, face or device PIN.</span></li>
+ </ul>
+</div></section>
+
+<section class="band"><div class="wrap">
+ <h2>The small things.</h2>
+ <div class="grid" id="grid"></div>
+ <div class="desk"><div class="top"><i></i><i></i><i></i></div><img src="shots/list-desktop.png" alt="Shelfie in a desktop browser" loading="lazy"></div>
+</div></section>
+
+<section class="band final" id="get"><div class="wrap">
+ <h2>Start your first list.</h2>
+ <p>Free on the web today. Android app coming soon.</p>
+ <div class="cta-row"><a class="btn" href="https://shelfie.abi-stha-129.workers.dev">Open Shelfie on the web</a></div>
+</div></section>
+
+<footer class="band" style="padding-block:28px"><div class="wrap">
+ <span>Shelfie</span>
+ <span>Search data from TMDB, Open Library, RAWG, AniList, Apple and OpenStreetMap. Cover art belongs to its owners.</span>
+</div></footer>
+
+<script>
+{
+const K=['#FFB3D1','#C9B8FF','#FFE38A','#A8D8FF','#9EEBCB'];
+const CATS=[['Movies','Watching, Watched'],['TV shows','Watching, Watched'],['Anime','Watching, Watched'],['Books','Reading, Read'],['Manga','Reading, Read'],['Video games','Playing, Played'],['Board games','Playing, Played'],['Podcasts','Listening, Listened'],['Albums','Listening, Listened'],['Places','Want to go, Visited'],['Wines','Not tried, Tasted'],['Beers','Not tried, Tasted'],['Links','Unread, Read']];
+document.getElementById('cats').innerHTML=CATS.map(([n,s],i)=>`<div class="cat" style="--k:${K[i%K.length]}"><b>${n}</b><small>${s}</small></div>`).join('');
+const I={folder:'<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',tag:'<path d="M3 12V4a1 1 0 0 1 1-1h8l9 9-9 9z"/><circle cx="8" cy="8" r="1.5"/>',time:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',sort:'<path d="M7 4v16M3 16l4 4 4-4M17 20V4M13 8l4-4 4 4"/>',share:'<path d="M12 3v12M7 8l5-5 5 5M5 14v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5"/>',find:'<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>',globe:'<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>'};
+const G=[['folder','#FFE38A','Folders and pins','Group lists into folders and pin the ones you open every day.'],['tag','#FFB3D1','Tags','Tag anything, then browse every tag from its own tab.'],['time','#9EEBCB','Timeline','See what you finished and what you are in the middle of.'],['sort','#A8D8FF','Sort your way','By title, rating, release year, recently added, completion or by hand.'],['globe','#C9B8FF','Publish to web','Give a list its own public page with a link preview. Make it private again any time. Needs sign-in.'],['share','#FFC9AF','Coming with the Android app','Share a list as an image, or send a link from any app straight into a list.']];
+document.getElementById('grid').innerHTML=G.map(([i,k,t,d])=>`<div class="cell" style="--k:${k}"><div class="ic"><svg viewBox="0 0 24 24">${I[i]}</svg></div><h3>${t}</h3><p>${d}</p></div>`).join('');
+}
+</script>
+</body></html>
