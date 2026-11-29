@@ -119,7 +119,7 @@ class OgCardRenderer {
         urls.map { url ->
             async {
                 runCatching {
-                    val request = ImageRequest.Builder(ctx).data(url).size(460, 690).softwareBitmaps().build()
+                    val request = ImageRequest.Builder(ctx).data(url).size(300, 450).softwareBitmaps().build()
                     (loader.execute(request) as? SuccessResult)?.image?.asPainter(ctx)
                 }.getOrNull()
             }

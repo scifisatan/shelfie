@@ -25,6 +25,8 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /**
  * Lists published to the web. The Worker is the source of truth; the device keeps a copy (sync_meta
@@ -41,6 +43,10 @@ class PublicListRepository(
     private val cards: OgCardRenderer,
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    /** One render at a time (on the web it shares the UI thread). */
+    private val rendering = Mutex()
+    /** Content last tried per list, so a failed render or upload isn't retried until the content changes. */
+    private val attempted = mutableMapOf<String, String>()
 
     init {
         scope.launch {
@@ -102,13 +108,16 @@ class PublicListRepository(
     /** Draws and uploads the preview card if what it shows changed since the last upload (or [force]). */
     suspend fun refreshCard(listId: String, force: Boolean = false) {
         if (!cards.ready || account.state.value.user == null) return
-        val content = cardContent(listId) ?: return
-        val db = databases.get()
-        val signature = content.toString()
-        if (!force && db.syncQueries.getMeta(cardKey(listId)).awaitAsOneOrNull() == signature) return
-        val jpeg = cards.renderJpeg(content.title, content.byline, content.count, content.covers) ?: return
-        api.uploadPublicListCard(listId, jpeg)
-        db.syncQueries.setMeta(cardKey(listId), signature)
+        rendering.withLock {
+            val content = cardContent(listId) ?: return
+            val db = databases.get()
+            val signature = content.toString()
+            if (!force && (attempted[listId] == signature || db.syncQueries.getMeta(cardKey(listId)).awaitAsOneOrNull() == signature)) return
+            attempted[listId] = signature
+            val jpeg = cards.renderJpeg(content.title, content.byline, content.count, content.covers) ?: return
+            api.uploadPublicListCard(listId, jpeg)
+            db.syncQueries.setMeta(cardKey(listId), signature)
+        }
     }
 
     private data class CardContent(val title: String, val byline: String, val count: String, val covers: List<String>)
@@ -133,7 +142,9 @@ class PublicListRepository(
             combine(
                 db.shelfListQueries.selectById(listId).asFlow().mapToOneOrNull(Dispatchers.Default),
                 db.itemQueries.selectByList(listId).asFlow().mapToList(Dispatchers.Default),
-            ) { list, items -> (list?.name to items.map { Triple(it.id, it.image_url, it.position) }).hashCode() },
+            ) { list, items -> (list?.name to items.map { Triple(it.id, it.image_url, it.position) }).hashCode() }
+                // Every sync re-runs these queries; only a real change should wake the card loop.
+                .distinctUntilChanged(),
         )
     }
 
