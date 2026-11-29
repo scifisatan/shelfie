@@ -1,4 +1,4 @@
--- Schema 1 -> 2 (M2): provider details on items, TV seasons and episodes.
+-- Schema 1 -> 2 (M2): provider details on items, TV seasons and episodes, local cache of server responses.
 ALTER TABLE item ADD COLUMN description TEXT;
 ALTER TABLE item ADD COLUMN metadata TEXT;
 ALTER TABLE item ADD COLUMN details_fetched_at INTEGER;
@@ -35,3 +35,12 @@ CREATE TABLE tv_episode (
 );
 
 CREATE UNIQUE INDEX tv_episode_item_number ON tv_episode(item_id, season_number, episode_number);
+
+CREATE TABLE remote_cache (
+    key TEXT NOT NULL PRIMARY KEY,
+    kind TEXT NOT NULL,
+    json TEXT NOT NULL,
+    fetched_at INTEGER NOT NULL
+);
+
+CREATE INDEX remote_cache_kind_fetched ON remote_cache(kind, fetched_at);

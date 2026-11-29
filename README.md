@@ -40,6 +40,12 @@ cd app
 On Android 12+ the app uses dynamic color (Material You). On older versions it uses the brand scheme.
 From the emulator, the app reaches the local Worker at `http://10.0.2.2:8787`.
 
+All catalog search goes through the Shelfie Worker; the app never calls providers directly and
+works without sign-in. Set `api.baseUrl` in `app/gradle.properties` to point at a deployed Worker;
+left empty, Android uses `http://10.0.2.2:8787`, iOS `http://localhost:8787`, and the web app its own
+origin. Search results and details are also kept in a local `remote_cache` table, so earlier
+searches still show offline.
+
 ## Web (wasmJs)
 
 ```bash
@@ -72,17 +78,40 @@ npx tsc --noEmit              # typecheck
 npm test                      # Vitest inside the Workers runtime (@cloudflare/vitest-plugin)
 ```
 
-Routes:
+Provider keys live only on the server. For local dev put them in `backend/.dev.vars` (git-ignored):
+
+```
+TMDB_KEY=...   # TMDB v3 API key or v4 read token (movies, TV). Without it, TV falls back to TVmaze.
+RAWG_KEY=...   # RAWG key (video games)
+```
+
+In production they become Worker secrets (`wrangler secret put TMDB_KEY`). The app ships no keys.
+
+Routes (all Zod-validated, JSON, CORS for GET):
 
 - `GET /health` returns `{ status, app, time }`
-- `GET /v1/tokens/:provider` is a stub that returns 501 for now. Metadata search runs on the device:
-  provider adapters in shared code declare their auth type (`NONE`, `APP_KEY` or `BROKERED_TOKEN`), and
-  the Worker will only mint short-lived tokens for `BROKERED_TOKEN` providers (plus a web-only CORS
-  pass-through later). Images are always the provider's URLs and are never stored.
+- `GET /v1/categories` lists which categories have server search, the provider, and any notice
+- `GET /v1/search?category=movies&q=dune&page=1` returns normalized `CatalogItem`s. Query 2 to 100
+  characters (3 for places), page 1 to 10, 20 results per page.
+- `GET /v1/items/:source/:externalId?category=tv` returns full details, including TV seasons and episodes
 - Everything else is served from the built web app (Workers static assets, SPA fallback). Build it
   first with `./gradlew :webApp:wasmJsBrowserDistribution` so `wrangler dev` serves the UI too.
 
-Only Workers Free plan features are used: Workers, static assets and D1. There is no R2, KV or Queues.
+Providers: TMDB (movies, TV), TVmaze (TV fallback), RAWG (games), Open Library (books), AniList
+(anime, manga), iTunes (albums, podcasts), Photon/OpenStreetMap (places). Board games stay manual for
+now: the BoardGameGeek XML API needs a registered token. Wines, beers, links and to-dos are manual.
+Images are always the provider's URLs and are never stored.
+
+Caching, in order: Workers Cache API (edge, per data center) -> D1 (`search_cache`, `catalog_item`)
+-> provider. A miss writes D1 and the edge; if the provider fails, stale D1 data is served. Search
+results stay fresh for 24 hours, item details for 7 days. Every response carries
+`x-shelfie-cache: edge | d1 | miss | stale`.
+
+Rate limiting: the Workers Rate Limiting binding is used if `SEARCH_LIMITER` is bound (see the
+commented block in `wrangler.toml`). Cloudflare does not document it as part of the Free plan, so it
+is off; until then, only the validation limits above apply.
+
+Only Workers Free plan features are used: Workers, static assets, the Cache API and D1. There is no R2, KV or Queues.
 `wrangler.toml` has a placeholder D1 `database_id`, and nothing is deployed yet.
 Run `npm run cf-typegen` after editing `wrangler.toml` to regenerate `worker-configuration.d.ts`.
 

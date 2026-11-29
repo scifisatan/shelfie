@@ -27,10 +27,11 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material3.ButtonGroupDefaults
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilledTonalIconButton
@@ -38,7 +39,6 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
-import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -46,7 +46,6 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.ToggleButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -57,10 +56,12 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import app.shelfie.data.remote.ProviderResult
+import app.shelfie.data.Origin
+import app.shelfie.model.CatalogItem
 import app.shelfie.model.Category
 import app.shelfie.ui.components.ItemArtwork
 import app.shelfie.ui.components.Pill
@@ -70,9 +71,10 @@ import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
 
 /**
- * The list's add flow: search the category's provider, tap a result to add it (provider fields and
- * metadata saved, details fetched in the background). Results already in the list are marked and open
- * the existing item instead. "Add manually" opens the manual editor with the query as the title.
+ * The list's add flow: search the category through the Shelfie server, tap a result to add it (provider
+ * fields and metadata saved, details fetched in the background). Results already in the list are marked
+ * and open the existing item instead. "Add manually" opens the manual editor with the query as the title.
+ * Offline, earlier results for the same query come from the device cache.
  */
 @Composable
 fun AddFromSearchSheet(
@@ -85,6 +87,7 @@ fun AddFromSearchSheet(
     val state by viewModel.state.collectAsStateWithLifecycle()
     val focus = remember { FocusRequester() }
     val focusManager = LocalFocusManager.current
+    val addManually = { onAddManually(state.query.trim(), state.category) }
 
     LaunchedEffect(Unit) {
         delay(250)
@@ -104,10 +107,15 @@ fun AddFromSearchSheet(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Column(Modifier.weight(1f)) {
-                    Text("Add to ${state.list?.name.orEmpty()}", style = MaterialTheme.typography.headlineSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    state.provider?.let {
+                    Text(
+                        "Add to ${state.list?.name.orEmpty()}",
+                        style = MaterialTheme.typography.headlineSmall,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    state.info?.sourceName?.takeIf { state.searchable }?.let {
                         Text(
-                            "Search ${state.category.label.lowercase()} on ${it.displayName}",
+                            "Search ${state.category.label.lowercase()} on $it",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -137,75 +145,56 @@ fun AddFromSearchSheet(
                     if (state.query.isNotEmpty()) IconButton(onClick = { viewModel.setQuery("") }) { Icon(Icons.Filled.Clear, "Clear") }
                 },
                 singleLine = true,
-                enabled = state.provider != null,
+                enabled = state.searchable,
                 shape = MaterialTheme.shapes.extraLarge,
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                 keyboardActions = KeyboardActions(onSearch = { focusManager.clearFocus() }),
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 12.dp).focusRequester(focus),
             )
 
-            if (state.providers.size > 1) {
-                Row(
-                    Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(bottom = 8.dp),
-                    horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
-                ) {
-                    state.providers.forEachIndexed { index, p ->
-                        ToggleButton(
-                            checked = p.id == state.provider?.id,
-                            onCheckedChange = { viewModel.setProvider(p.id) },
-                            shapes = when (index) {
-                                0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
-                                state.providers.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
-                                else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
-                            },
-                            modifier = Modifier.weight(1f),
-                        ) { Text(p.displayName, maxLines = 1) }
-                    }
-                }
+            val results = state.results
+            val notice = when {
+                !state.searchable -> state.info?.notice ?: "There is no search for ${state.category.label.lowercase()} yet. Add items manually."
+                results is SearchResults.Loaded && results.origin is Origin.Device -> "Offline: showing results saved on this device."
+                else -> state.info?.notice
             }
-
-            state.note?.let { NoteCard(it) }
+            notice?.let { NoteCard(it) }
 
             val enterSpec = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
             val exitSpec = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 AnimatedContent(
-                    targetState = state.results,
-                    contentKey = { it::class },
+                    targetState = results,
+                    // Cached results shown while loading and the final list share one slot (no flash).
+                    contentKey = { if (it is SearchResults.Loading && it.cached.isNotEmpty()) SearchResults.Loaded::class else it::class },
                     transitionSpec = { fadeIn(enterSpec) togetherWith fadeOut(exitSpec) },
                     label = "results",
-                ) { results ->
-                    when (results) {
+                ) { res ->
+                    when (res) {
                         SearchResults.Idle -> Hint(
-                            if (state.provider == null) "Use “Add manually” below."
-                            else "Type at least ${state.provider?.minQueryLength ?: 2} characters to search.",
+                            if (!state.searchable) "Use “Add manually” below."
+                            else "Type at least ${state.minQueryLength} characters to search.",
                         )
-                        SearchResults.Loading -> Box(Modifier.fillMaxSize(), Alignment.Center) { LoadingIndicator() }
-                        is SearchResults.Failed -> Column(
-                            Modifier.fillMaxSize().padding(24.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
-                        ) {
-                            Text("Search failed", style = MaterialTheme.typography.titleMedium)
-                            Text(results.message, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            OutlinedButton(onClick = viewModel::retry) { Text("Try again") }
+                        is SearchResults.Loading -> if (res.cached.isEmpty()) {
+                            Box(Modifier.fillMaxSize(), Alignment.Center) { LoadingIndicator() }
+                        } else {
+                            ResultList(res.cached, state, viewModel, onOpenItem)
                         }
-                        is SearchResults.Loaded -> if (results.results.isEmpty()) {
+                        is SearchResults.Loaded -> if (res.results.isEmpty()) {
                             Hint("No results. Try another spelling, or add it manually.")
                         } else {
-                            LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 8.dp)) {
-                                items(results.results, key = { it.key() }) { result ->
-                                    val existingId = state.inList[result.key()]
-                                    ResultRow(
-                                        result = result,
-                                        inList = existingId != null,
-                                        adding = result.key() in state.adding,
-                                        onClick = {
-                                            if (existingId != null) onOpenItem(existingId) else viewModel.add(result)
-                                        },
-                                    )
-                                }
-                            }
+                            ResultList(res.results, state, viewModel, onOpenItem)
+                        }
+                        SearchResults.Offline -> Message(
+                            title = "You’re offline",
+                            body = "Search needs the server, and nothing is saved on this device for this search yet.",
+                            offline = true,
+                        ) {
+                            OutlinedButton(onClick = viewModel::retry) { Text("Try again") }
+                            Button(onClick = addManually) { Text("Add manually") }
+                        }
+                        is SearchResults.Failed -> Message(title = "Search failed", body = res.message) {
+                            OutlinedButton(onClick = viewModel::retry) { Text("Try again") }
                         }
                     }
                 }
@@ -216,13 +205,13 @@ fun AddFromSearchSheet(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    state.message ?: state.provider?.let { "Results from ${it.displayName}" }.orEmpty(),
+                    state.message ?: footerText(state),
                     style = MaterialTheme.typography.labelMedium,
                     color = if (state.message != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.weight(1f).padding(start = 8.dp),
                     maxLines = 2,
                 )
-                TextButton(onClick = { onAddManually(state.query.trim(), state.category) }) {
+                TextButton(onClick = addManually) {
                     Icon(Icons.Filled.Edit, null, Modifier.size(18.dp))
                     Spacer(Modifier.size(8.dp))
                     Text("Add manually")
@@ -232,8 +221,39 @@ fun AddFromSearchSheet(
     }
 }
 
+/** "Results from TMDB", plus where they came from when it wasn't a fresh provider call. */
+private fun footerText(state: ProviderSearchUiState): String {
+    val res = state.results as? SearchResults.Loaded
+        ?: return state.info?.sourceName?.takeIf { state.searchable }?.let { "Results from $it" }.orEmpty()
+    val from = res.sourceName?.let { "Results from $it" }.orEmpty()
+    return when (val origin = res.origin) {
+        is Origin.Device -> "$from · saved on this device"
+        is Origin.Server -> if (origin.serverCache == null || origin.serverCache == "miss") from else "$from · cached"
+    }
+}
+
 @Composable
-private fun ResultRow(result: ProviderResult, inList: Boolean, adding: Boolean, onClick: () -> Unit) {
+private fun ResultList(
+    results: List<CatalogItem>,
+    state: ProviderSearchUiState,
+    viewModel: ProviderSearchViewModel,
+    onOpenItem: (String) -> Unit,
+) {
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 8.dp)) {
+        items(results, key = { it.key() }) { result ->
+            val existingId = state.inList[result.key()]
+            ResultRow(
+                result = result,
+                inList = existingId != null,
+                adding = result.key() in state.adding,
+                onClick = { if (existingId != null) onOpenItem(existingId) else viewModel.add(result) },
+            )
+        }
+    }
+}
+
+@Composable
+private fun ResultRow(result: CatalogItem, inList: Boolean, adding: Boolean, onClick: () -> Unit) {
     ListItem(
         modifier = Modifier.clickable(onClick = onClick),
         leadingContent = { ItemArtwork(result.imageUrl, result.category, size = 56.dp) },
@@ -253,7 +273,6 @@ private fun ResultRow(result: ProviderResult, inList: Boolean, adding: Boolean, 
                 else -> FilledTonalIconButton(onClick = onClick) { Icon(Icons.Filled.Add, "Add ${result.title}") }
             }
         },
-        colors = ListItemDefaults.colors(),
     )
 }
 
@@ -272,6 +291,20 @@ private fun NoteCard(text: String) {
 }
 
 @Composable
+private fun Message(title: String, body: String, offline: Boolean = false, actions: @Composable () -> Unit) {
+    Column(
+        Modifier.fillMaxSize().padding(24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
+    ) {
+        if (offline) Icon(Icons.Filled.CloudOff, null, Modifier.size(40.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(title, style = MaterialTheme.typography.titleMedium)
+        Text(body, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { actions() }
+    }
+}
+
+@Composable
 private fun Hint(text: String) {
     Box(Modifier.fillMaxSize().padding(32.dp), Alignment.TopCenter) {
         Text(
@@ -279,6 +312,7 @@ private fun Hint(text: String) {
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(top = 24.dp),
+            textAlign = TextAlign.Center,
         )
     }
 }

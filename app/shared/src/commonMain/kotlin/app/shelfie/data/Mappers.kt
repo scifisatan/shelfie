@@ -14,7 +14,7 @@ import app.shelfie.model.Folder
 import app.shelfie.model.Item
 import app.shelfie.model.ItemStatus
 import app.shelfie.model.ItemMetadata
-import app.shelfie.data.remote.providerJson
+import app.shelfie.data.remote.apiJson
 import app.shelfie.model.ItemWithList
 import app.shelfie.model.ListType
 import app.shelfie.model.LogEntry
@@ -71,11 +71,11 @@ internal fun ItemRow.toModel() = Item(
 )
 
 internal fun encodeMetadata(metadata: ItemMetadata): String =
-    providerJson.encodeToString(ItemMetadata.serializer(), metadata)
+    apiJson.encodeToString(ItemMetadata.serializer(), metadata)
 
 /** Unknown or malformed JSON (e.g. from a newer app version) degrades to no metadata rather than a crash. */
 internal fun decodeMetadata(json: String): ItemMetadata? =
-    runCatching { providerJson.decodeFromString(ItemMetadata.serializer(), json) }.getOrNull()
+    runCatching { apiJson.decodeFromString(ItemMetadata.serializer(), json) }.getOrNull()
 
 internal fun Search.toModel() = ItemWithList(
     ItemRow(

@@ -4,7 +4,9 @@ main = "src/index.ts"
 compatibility_date = "2026-11-20"
 compatibility_flags = ["nodejs_compat"]
 
-# Free-plan features only: Workers, static assets, D1. (No R2 / KV / Queues / paid Durable Objects.)
+# Free-plan features only: Workers, static assets, D1, Cache API. (No R2 / KV / Queues / paid Durable Objects.)
+# Provider keys are secrets, never vars: `wrangler secret put TMDB_KEY` / `RAWG_KEY` when deploying,
+# and backend/.dev.vars (git-ignored) for local `wrangler dev`.
 
 [vars]
 APP_NAME = "Shelfie"
@@ -24,3 +26,13 @@ database_name = "shelfie"
 # Placeholder: replace with the real id from `wrangler d1 create shelfie` when deploying.
 database_id = "00000000-0000-0000-0000-000000000000"
 migrations_dir = "migrations"
+
+# Optional rate limiting for /v1/search and /v1/items (the code skips it when the binding is absent).
+# Cloudflare's docs don't say whether the Rate Limiting binding is on the Workers Free plan, so it stays
+# off until that is confirmed on the account. To enable it:
+# [[ratelimits]]
+# name = "SEARCH_LIMITER"
+# namespace_id = "1001"
+#   [ratelimits.simple]
+#   limit = 60
+#   period = 60

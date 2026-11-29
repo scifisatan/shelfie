@@ -1,0 +1,22 @@
+-- Local copy of server responses (search results, item details, category info) so repeated searches
+-- and opened items render instantly and offline. Device-only: never synced, safe to clear.
+CREATE TABLE remote_cache (
+    key TEXT NOT NULL PRIMARY KEY,
+    kind TEXT NOT NULL,
+    json TEXT NOT NULL,
+    fetched_at INTEGER NOT NULL
+);
+
+CREATE INDEX remote_cache_kind_fetched ON remote_cache(kind, fetched_at);
+
+get:
+SELECT * FROM remote_cache WHERE key = ?;
+
+put:
+INSERT OR REPLACE INTO remote_cache(key, kind, json, fetched_at) VALUES (?, ?, ?, ?);
+
+-- Keeps the newest [keep] rows of a kind.
+trim:
+DELETE FROM remote_cache WHERE kind = :kind AND key NOT IN (
+    SELECT key FROM remote_cache WHERE kind = :kind ORDER BY fetched_at DESC LIMIT :keep
+);

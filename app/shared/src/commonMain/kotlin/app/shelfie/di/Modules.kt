@@ -8,10 +8,8 @@ import app.shelfie.data.TagRepository
 import app.shelfie.data.db.DatabaseProvider
 import app.shelfie.data.MetadataService
 import app.shelfie.data.remote.ApiConfig
-import app.shelfie.data.remote.ProviderHttp
-import app.shelfie.data.remote.ProviderRouting
-import app.shelfie.data.remote.TokenBrokerClient
-import app.shelfie.data.remote.providers.defaultProviderRegistry
+import app.shelfie.data.CatalogRepository
+import app.shelfie.data.remote.ShelfieApi
 import app.shelfie.data.remote.createHttpClient
 import app.shelfie.ui.home.HomeViewModel
 import app.shelfie.ui.item.ItemDetailViewModel
@@ -40,12 +38,8 @@ val dataModule = module {
     single { LogbookRepository(get()) }
 
     single { createHttpClient(sendUserAgent = get<HttpPlatform>().sendUserAgent) }
-    single { TokenBrokerClient(get(), get()) }
-    single {
-        val platform = get<HttpPlatform>()
-        ProviderHttp(get(), ProviderRouting(get<ApiConfig>().baseUrl.takeIf { platform.proxied.isNotEmpty() }, platform.proxied))
-    }
-    single { defaultProviderRegistry(get()) }
+    single { ShelfieApi(get(), get()) }
+    single { CatalogRepository(get(), get(), get()) }
     single { MetadataService(get(), get()) }
 }
 
@@ -60,11 +54,12 @@ val viewModelModule = module {
     viewModelOf(::LogbookViewModel)
 }
 
-/**
- * Platform differences for provider calls. [proxied]: provider ids sent through the Worker's
- * `/v1/proxy/:provider` pass-through (web only, for APIs without CORS). [sendUserAgent]: false on the web.
- */
-data class HttpPlatform(val sendUserAgent: Boolean = true, val proxied: Set<String> = emptySet())
+/** Platform differences for HTTP. [sendUserAgent]: false on the web, where the browser sets it. */
+data class HttpPlatform(val sendUserAgent: Boolean = true)
+
+/** `api.baseUrl` from gradle.properties when set, else [platformDefault] (local `wrangler dev`). */
+fun apiConfig(platformDefault: String) =
+    ApiConfig(app.shelfie.config.AppConfig.API_BASE_URL.ifBlank { platformDefault })
 
 /** Must provide a [app.shelfie.data.db.DriverFactory], an [ApiConfig] and an [HttpPlatform]. */
 expect val platformModule: Module

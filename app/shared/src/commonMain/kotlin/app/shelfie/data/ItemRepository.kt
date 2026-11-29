@@ -12,7 +12,7 @@ import app.shelfie.model.LogKind
 import app.shelfie.util.WallClock
 import app.shelfie.util.newId
 import app.shelfie.util.normalizeRating
-import app.shelfie.data.remote.ProviderResult
+import app.shelfie.model.CatalogItem
 import app.shelfie.model.Episode
 import app.shelfie.model.Season
 import app.shelfie.model.SeasonInfo
@@ -106,7 +106,7 @@ class ItemRepository(
      * lose what search knew), the user's own fields (status, rating, notes, tags, pin) are untouched, and
      * TV seasons/episodes are upserted by number so their ids and watched flags survive.
      */
-    suspend fun applyProviderDetails(id: String, result: ProviderResult) {
+    suspend fun applyProviderDetails(id: String, result: CatalogItem) {
         val db = databases.get()
         val now = clock.nowMillis()
         db.transaction {

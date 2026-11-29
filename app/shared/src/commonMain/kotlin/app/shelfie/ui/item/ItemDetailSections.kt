@@ -276,7 +276,7 @@ private fun SeasonCard(season: Season) {
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                val meta = listOfNotNull(count?.let { "$it episodes" }, season.airDate?.take(4)).joinToString(" · ")
+                val meta = listOfNotNull(count?.let { if (it == 1) "1 episode" else "$it episodes" }, season.airDate?.take(4)).joinToString(" · ")
                 if (meta.isNotEmpty()) Text(meta, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             if (season.episodes.isNotEmpty()) {

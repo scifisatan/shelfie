@@ -56,7 +56,7 @@ class ItemDetailViewModel(
             itemTags = itemTags,
             allTags = allTags,
             canRefresh = item != null && metadata.canRefresh(item),
-            providerName = item?.source?.let { metadata.providerName(it) },
+            providerName = item?.source?.let { MetadataService.providerName(it) },
         )
     }
 

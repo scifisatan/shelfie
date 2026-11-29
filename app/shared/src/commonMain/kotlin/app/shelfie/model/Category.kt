@@ -4,6 +4,7 @@ package app.shelfie.model
  * What an item (and a single-category list) is about. [key] is the stable value stored in the DB
  * and sent over the wire. The verbs drive category-specific labels (watched / read / played ...).
  */
+@kotlinx.serialization.Serializable(with = CategorySerializer::class)
 enum class Category(
     val key: String,
     val label: String,

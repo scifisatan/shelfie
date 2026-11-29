@@ -2,10 +2,7 @@ package app.shelfie.data
 
 import app.cash.sqldelight.async.coroutines.awaitAsList
 import app.cash.sqldelight.async.coroutines.awaitAsOne
-import app.shelfie.data.remote.MetadataProvider
-import app.shelfie.data.remote.ProviderAuth
-import app.shelfie.data.remote.ProviderRegistry
-import app.shelfie.data.remote.ProviderResult
+import app.shelfie.model.CatalogItem
 import app.shelfie.model.Category
 import app.shelfie.model.EpisodeInfo
 import app.shelfie.model.ItemDraft
@@ -36,8 +33,8 @@ class ProviderDetailsRepositoryTest {
         }
     }
 
-    private fun show(seasons: List<SeasonInfo>) = ProviderResult(
-        provider = "tvmaze", externalId = "44933", category = Category.TV, title = "Severance",
+    private fun show(seasons: List<SeasonInfo>) = CatalogItem(
+        source = "tvmaze", externalId = "44933", category = Category.TV, title = "Severance",
         creator = "Apple TV", year = 2022, imageUrl = "https://img/sev.jpg", link = "https://tvmaze/sev",
         description = "Office workers.", metadata = ItemMetadata(genres = listOf("Drama"), seasonCount = seasons.size),
         seasons = seasons,
@@ -64,28 +61,28 @@ class ProviderDetailsRepositoryTest {
     @Test
     fun providerAddStoresMetadataAndRefreshKeepsUserFields() = withEnv { scope ->
         val list = lists.createList("Shows", ListType.Single(Category.TV))
-        val provider = FakeProvider(show(listOf(season(1, "Good News About Hell", "Half Loop"))))
-        val service = MetadataService(ProviderRegistry(listOf(provider)), items, scope)
+        val server = FakeServer(this@withEnv.clock).apply { item = show(listOf(season(1, "Good News About Hell", "Half Loop"))) }
+        val service = MetadataService(server.catalog(databases), items, scope)
 
         val searchHit = show(emptyList()).copy(description = null, metadata = ItemMetadata(providerRating = 7.7))
         val added = service.add(list, searchHit)
         assertIs<AddOutcome.Added>(added)
         assertIs<AddOutcome.Duplicate>(service.add(list, searchHit), "adding twice is detected")
-        scope.testScheduler.advanceUntilIdle() // background details fetch
-
         val id = added.itemId
+        // The background details fetch lands shortly after the add.
+        items.observeItem(id).first { it?.detailsFetchedAt != null }
         items.setStatus(id, ItemStatus.IN_PROGRESS)
         items.setNotes(id, "Season 2 next")
         var item = items.observeItem(id).first()!!
         assertEquals("Office workers.", item.description)
         assertEquals(listOf("Drama"), item.metadata!!.genres)
-        assertEquals(7.7, item.metadata!!.providerRating, "search metadata survives a details merge")
+        assertEquals(7.7, item.metadata.providerRating, "search metadata survives a details merge")
         assertNotNull(item.detailsFetchedAt)
-        assertEquals(1, provider.detailCalls)
+        assertEquals(1, server.itemCalls)
 
         // Refresh: provider fields update, user fields stay, seasons upsert with stable episode ids.
         val firstIds = items.observeSeasons(id).first().single().episodes.map { it.id }
-        provider.result = show(listOf(season(1, "Good News About Hell (Pilot)", "Half Loop"), season(2, "Hello, Ms. Cobel")))
+        server.item = show(listOf(season(1, "Good News About Hell (Pilot)", "Half Loop"), season(2, "Hello, Ms. Cobel")))
         service.refresh(item)
         item = items.observeItem(id).first()!!
         assertEquals(ItemStatus.IN_PROGRESS, item.status)
@@ -96,7 +93,7 @@ class ProviderDetailsRepositoryTest {
         assertEquals("Good News About Hell (Pilot)", seasons[0].episodes[0].title)
 
         // A season the provider dropped becomes a tombstone (with its episodes), not a hard delete.
-        provider.result = show(listOf(season(1, "Good News About Hell (Pilot)", "Half Loop")))
+        server.item = show(listOf(season(1, "Good News About Hell (Pilot)", "Half Loop")))
         service.refresh(item)
         assertEquals(listOf(1), items.observeSeasons(id).first().map { it.number })
         val db = databases.get()
@@ -131,18 +128,5 @@ class ProviderDetailsRepositoryTest {
         assertEquals("Drama", rows["Genres"], "merged from the earlier metadata")
         assertEquals(1L, databases.get().tvSeasonQueries.selectSeasons(id).awaitAsList().size.toLong())
         assertEquals(0L, databases.get().itemQueries.selectById(id).awaitAsOne().let { if (it.metadata == null) 1L else 0L })
-    }
-
-    private class FakeProvider(var result: ProviderResult) : MetadataProvider {
-        var detailCalls = 0
-        override val id = "tvmaze"
-        override val displayName = "TVmaze"
-        override val categories = setOf(Category.TV)
-        override val auth = ProviderAuth.NONE
-        override suspend fun search(query: String, category: Category) = listOf(result)
-        override suspend fun details(externalId: String, category: Category): ProviderResult {
-            detailCalls++
-            return result
-        }
     }
 }
