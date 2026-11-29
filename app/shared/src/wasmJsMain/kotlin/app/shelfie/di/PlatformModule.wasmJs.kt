@@ -12,5 +12,6 @@ actual val platformModule: Module = module {
     single { apiConfig(window.location.origin) }
     single { HttpPlatform(sendUserAgent = false) }
     // The web session is the HttpOnly cookie; a bearer token is only kept for the page's lifetime.
+    single<app.shelfie.data.AppLock> { app.shelfie.data.NoAppLock }
     single<app.shelfie.data.account.TokenStore> { app.shelfie.data.account.MemoryTokenStore() }
 }

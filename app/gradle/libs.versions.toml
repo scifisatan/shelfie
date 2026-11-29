@@ -13,6 +13,7 @@ lifecycle = "2.11.0"
 navigationevent = "1.1.0"
 activity-compose = "1.13.0"
 credentials = "1.6.0"
+biometric = "1.1.0"
 googleid = "1.2.1"
 sqldelight = "2.4.1"
 ktor = "3.6.2"
@@ -28,6 +29,7 @@ android-minSdk = "26"
 sqlite-wasm = "3.54.1-build1"
 
 [libraries]
+androidx-biometric = { module = "androidx.biometric:biometric", version.ref = "biometric" }
 androidx-credentials = { module = "androidx.credentials:credentials", version.ref = "credentials" }
 androidx-credentials-play-services = { module = "androidx.credentials:credentials-play-services-auth", version.ref = "credentials" }
 googleid = { module = "com.google.android.libraries.identity.googleid:googleid", version.ref = "googleid" }

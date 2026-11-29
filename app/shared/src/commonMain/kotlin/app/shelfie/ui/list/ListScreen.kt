@@ -1,6 +1,8 @@
 package app.shelfie.ui.list
 
 import androidx.compose.animation.AnimatedVisibility
+import app.shelfie.ui.share.ShareCard
+import app.shelfie.ui.share.ShareImageDialog
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -157,6 +159,7 @@ private sealed interface ListDialog {
     data object Delete : ListDialog
     data object Move : ListDialog
     data object BulkDelete : ListDialog
+    data object ShareImage : ListDialog
 }
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -205,7 +208,7 @@ private fun ItemsPane(
                         IconButton(onClick = { dialog = ListDialog.Filters }) {
                             Icon(Icons.Filled.FilterList, "Filter")
                         }
-                        ListOverflow(onSelect = viewModel::startSelection, onRename = { dialog = ListDialog.Rename }, onDelete = { dialog = ListDialog.Delete })
+                        ListOverflow(onSelect = viewModel::startSelection, onShare = { dialog = ListDialog.ShareImage }, onRename = { dialog = ListDialog.Rename }, onDelete = { dialog = ListDialog.Delete })
                     },
                     scrollBehavior = scrollBehavior,
                 )
@@ -302,6 +305,21 @@ private fun ItemsPane(
             onDismiss = { dialog = null },
         ) { viewModel.addItem(d.draft, force = true); dialog = null }
         ListDialog.Filters -> FilterSheet(state, listCategory, viewModel, onDismiss = { dialog = null })
+        ListDialog.ShareImage -> list?.let { l ->
+            val done = l.completedCount
+            ShareImageDialog(
+                ShareCard(
+                    title = l.name,
+                    subtitle = buildString {
+                        append(if (l.itemCount == 1L) "1 item" else "${l.itemCount} items")
+                        if (done > 0) append(" · $done done")
+                    },
+                    coverUrls = state.items.mapNotNull { it.imageUrl },
+                    footer = l.type.label,
+                ),
+                onDismiss = { dialog = null },
+            )
+        }
         ListDialog.Rename -> TextInputDialog(
             "Rename list", "Name", "Save", initial = list?.name.orEmpty(), onDismiss = { dialog = null },
         ) { viewModel.renameList(it); dialog = null }
@@ -418,12 +436,13 @@ private fun SortMenu(current: SortMode, onSort: (SortMode) -> Unit) {
 }
 
 @Composable
-private fun ListOverflow(onSelect: () -> Unit, onRename: () -> Unit, onDelete: () -> Unit) {
+private fun ListOverflow(onSelect: () -> Unit, onShare: () -> Unit, onRename: () -> Unit, onDelete: () -> Unit) {
     var open by remember { mutableStateOf(false) }
     Box {
         IconButton(onClick = { open = true }) { Icon(Icons.Filled.MoreVert, "More") }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             DropdownMenuItem(text = { Text("Select items") }, onClick = { open = false; onSelect() })
+            DropdownMenuItem(text = { Text("Share as image") }, onClick = { open = false; onShare() })
             DropdownMenuItem(text = { Text("Rename list") }, onClick = { open = false; onRename() })
             DropdownMenuItem(text = { Text("Delete list") }, onClick = { open = false; onDelete() })
         }

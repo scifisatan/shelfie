@@ -158,6 +158,10 @@ Routes (all Zod-validated, JSON, CORS for GET):
 - `POST /v1/auth/google/token { idToken }` returns `{ token, user }` (Android; token sent as `Authorization: Bearer`)
 - `POST /v1/auth/dev { email }` fake sign-in, only when `ENVIRONMENT=dev`
 - `GET /v1/me`, `POST /v1/auth/signout`, `DELETE /v1/account` (removes the user, sessions and all synced rows)
+- `GET /v1/preview?url=` link preview for the share sheet: `{ url, title, description, imageUrl, siteName, match? }`.
+  `match` names the catalog item for TMDB, Open Library, RAWG, AniList, TVmaze and Apple Music/Podcasts pages.
+  SSRF guards: http(s) and default ports only, no IP literals or local host names, redirects re-checked
+  (max 3), 5 s timeout, 512 KB read. Cached a day in the edge cache.
 - `POST /v1/sync { cursor, changes }` returns `{ changes, cursor, hasMore, accepted }` (see below)
 - Everything else is served from the built web app (Workers static assets, SPA fallback). Build it
   first with `./gradlew :webApp:wasmJsBrowserDistribution` so `wrangler dev` serves the UI too.
@@ -239,6 +243,34 @@ or Android, the Settings screen in a running app, and two real clients syncing t
 tags. Old Open Library descriptions cached before the Markdown fix stay until refreshed (D1 cache: 7
 days). Sync errors are shown as text in Settings, without retry backoff. Signing in to a different
 account with "keep data" merges this device's lists into that account.
+
+## Extras (M5)
+
+- **Share into Shelfie (Android):** share a link or text from any app and pick "Shelfie". A sheet shows
+  a preview (from `/v1/preview`), an optional note, and the lists (or "New list"). Provider pages
+  (TMDB, Open Library, RAWG, AniList, TVmaze, Apple Music/Podcasts) are saved as full catalog items;
+  anything else is saved as a Link item with the page title, image and site.
+- **App lock (Android):** Settings → Privacy → App lock. Fingerprint/face or the device PIN, asked on
+  start and whenever the app comes back from the background (also covers the share sheet). Needs a
+  screen lock on the device. Hidden on the web.
+- **Backup:** Settings → Your data → Export backup saves a versioned JSON file
+  (`{"format":"shelfie-backup","version":1,...}`: folders, lists, items, tags, item-tags; no deleted rows,
+  caches or TV seasons). Restore merges by id: missing rows are added, rows edited later in the
+  backup replace older ones, nothing is removed. Restored rows sync if signed in. Android uses the
+  system file picker; the web downloads/uploads the file.
+- **Share as image:** a list's ⋮ menu → "Share as image", or the share icon on an item. A card with
+  covers, title and counts is previewed, then rendered to PNG: Android opens the share sheet (via a
+  FileProvider over the cache folder), the web downloads the PNG.
+
+**Status.** All of M5 compiles (Android APK, web bundle, backend typecheck) but was not run or tested.
+Not checked: the iOS targets. Known gaps: the lock doesn't hide the app's thumbnail in Recents; link
+previews of sites that block bots return only the URL; restoring doesn't bring back TV seasons until
+an item's details are refreshed.
+
+**Backend changed:** the Worker has the new `/v1/preview` route, so run `npm run deploy` (or
+`npx wrangler deploy`) to update the deployed Worker. No new D1 migration in M5 (M4 added
+`0004_auth_sync.sql`; if the deployed D1 predates M4, apply migrations with
+`npx wrangler d1 migrations apply shelfie --remote`).
 
 ## Data model (sync-ready)
 

@@ -32,6 +32,9 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material.icons.filled.Share
+import app.shelfie.ui.share.ShareCard
+import app.shelfie.ui.share.ShareImageDialog
 import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
@@ -81,6 +84,7 @@ fun ItemDetailPane(
     val state by viewModel.state.collectAsStateWithLifecycle()
     var editing by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
+    var sharing by remember { mutableStateOf(false) }
     var newTag by remember { mutableStateOf(false) }
     val item = state.item
 
@@ -102,6 +106,7 @@ fun ItemDetailPane(
                                 contentDescription = if (item.pinned) "Unpin" else "Pin",
                             )
                         }
+                        IconButton(onClick = { sharing = true }) { Icon(Icons.Filled.Share, "Share as image") }
                         IconButton(onClick = { editing = true }) { Icon(Icons.Filled.Edit, "Edit") }
                         IconButton(onClick = { confirmDelete = true }) { Icon(Icons.Filled.Delete, "Delete") }
                     }
@@ -227,6 +232,21 @@ fun ItemDetailPane(
             confirmLabel = "Save",
             onDismiss = { editing = false },
         ) { viewModel.updateDetails(it); editing = false }
+    }
+    if (sharing && item != null) {
+        ShareImageDialog(
+            ShareCard(
+                title = item.title,
+                subtitle = listOfNotNull(
+                    item.category.statusLabel(item.status),
+                    item.rating?.let { "★ ${ratingText(it)}" },
+                    item.year?.toString(),
+                ).joinToString(" · "),
+                coverUrls = listOfNotNull(item.imageUrl),
+                footer = item.subtitle,
+            ),
+            onDismiss = { sharing = false },
+        )
     }
     if (confirmDelete && item != null) {
         ConfirmDialog("Delete \"${item.title}\"?", "This removes it from the list.", "Delete", { confirmDelete = false }) {

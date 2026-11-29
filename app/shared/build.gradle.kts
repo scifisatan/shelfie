@@ -95,6 +95,9 @@ kotlin {
             implementation(libs.koin.android)
             // Google sign-in on Android: Credential Manager returns a Google ID token for the Worker.
             implementation(libs.androidx.credentials)
+            // SAF pickers, the share sheet and the app lock prompt.
+            implementation(libs.androidx.activity.compose)
+            implementation(libs.androidx.biometric)
             implementation(libs.androidx.credentials.play.services)
             implementation(libs.googleid)
         }

@@ -12,5 +12,6 @@ actual val platformModule: Module = module {
     single { apiConfig("http://localhost:8787") }
     single { HttpPlatform() }
     // Not persisted on iOS yet (Keychain is a follow-up): sign-in lasts until the app quits.
+    single<app.shelfie.data.AppLock> { app.shelfie.data.NoAppLock }
     single<app.shelfie.data.account.TokenStore> { app.shelfie.data.account.MemoryTokenStore() }
 }

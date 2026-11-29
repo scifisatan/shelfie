@@ -44,6 +44,14 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.Switch
+import androidx.compose.ui.graphics.Color
+import app.shelfie.data.AppLock
+import app.shelfie.data.backup.BackupService
+import app.shelfie.ui.platform.rememberFileSaver
+import app.shelfie.ui.platform.rememberTextFilePicker
 import app.shelfie.data.account.AccountApi
 import app.shelfie.data.account.AccountRepository
 import app.shelfie.data.account.AccountState
@@ -56,7 +64,12 @@ import kotlinx.datetime.toLocalDateTime
 import org.koin.compose.viewmodel.koinViewModel
 import kotlin.time.Instant
 
-class AccountViewModel(private val account: AccountRepository, api: AccountApi) : ViewModel() {
+class AccountViewModel(
+    private val account: AccountRepository,
+    api: AccountApi,
+    private val backup: BackupService,
+    val appLock: AppLock,
+) : ViewModel() {
     val state: StateFlow<AccountState> = account.state
     val apiBaseUrl = api.baseUrl
     val message = MutableStateFlow<String?>(null)
@@ -74,6 +87,32 @@ class AccountViewModel(private val account: AccountRepository, api: AccountApi) 
     fun signOut(removeData: Boolean) = run { account.signOut(removeData) }
     fun deleteAccount() = run { account.deleteAccount() }
     fun showError(text: String) { message.value = text }
+    fun showInfo(text: String) { info.value = text }
+    val info = MutableStateFlow<String?>(null)
+    val busy = MutableStateFlow(false)
+
+    /** Builds the backup, then hands the bytes to the platform's "save as". */
+    fun export(save: (String, ByteArray) -> Unit) = run {
+        busy.value = true
+        try {
+            val text = backup.exportJson()
+            val day = kotlin.time.Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).date
+            save("shelfie-backup-$day.json", text.encodeToByteArray())
+        } finally { busy.value = false }
+    }
+
+    fun import(text: String?) {
+        if (text == null) return
+        run {
+            busy.value = true
+            try {
+                val r = backup.importJson(text)
+                info.value = "Restored: ${r.added} added, ${r.updated} updated, ${r.unchanged} already up to date."
+            } finally { busy.value = false }
+        }
+    }
+
+    fun setAppLock(enabled: Boolean) { appLock.setEnabled(enabled)?.let { message.value = it } }
 }
 
 /** Settings → Account: sync and backup are optional; everything works signed out. */
@@ -129,6 +168,19 @@ fun AccountScreen(viewModel: AccountViewModel = koinViewModel()) {
                 }
                 TextButton(onClick = { confirmDelete = true }) {
                     Text("Delete account", color = MaterialTheme.colorScheme.error)
+                }
+            }
+            DataSection(viewModel)
+            if (viewModel.appLock.supported) {
+                val lockOn by viewModel.appLock.enabled.collectAsState()
+                Text("Privacy", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+                Card(shape = MaterialTheme.shapes.extraLarge) {
+                    ListItem(
+                        headlineContent = { Text("App lock") },
+                        supportingContent = { Text("Ask for your fingerprint, face or device PIN when you come back to the app.") },
+                        trailingContent = { Switch(checked = lockOn, onCheckedChange = viewModel::setAppLock) },
+                        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                    )
                 }
             }
             message?.let { Text(it, color = MaterialTheme.colorScheme.error) }
@@ -188,6 +240,31 @@ private fun SignedOutCard(state: AccountState, googleSignIn: (() -> Unit)?, onDe
                 )
                 FilledTonalButton(onClick = { onDevSignIn(email.trim()) }, enabled = email.contains('@')) { Text("Dev sign-in") }
             }
+        }
+    }
+}
+
+@Composable
+private fun DataSection(viewModel: AccountViewModel) {
+    val busy by viewModel.busy.collectAsState()
+    val info by viewModel.info.collectAsState()
+    val save = rememberFileSaver("application/json") { error -> error?.let(viewModel::showError) }
+    val pick = rememberTextFilePicker(viewModel::import)
+    if (save == null && pick == null) return
+    Text("Your data", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+    Card(shape = MaterialTheme.shapes.extraLarge) {
+        Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(
+                "Save a backup of all your lists, items, notes, ratings and tags as a JSON file, or restore one. " +
+                    "Restoring merges: nothing on this device is removed.",
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (save != null) FilledTonalButton(onClick = { viewModel.export(save) }, enabled = !busy) { Text("Export backup") }
+                if (pick != null) OutlinedButton(onClick = { pick(listOf("application/json", "text/plain", "*/*")) }, enabled = !busy) { Text("Restore") }
+                if (busy) CircularProgressIndicator(Modifier.size(24.dp))
+            }
+            info?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
         }
     }
 }

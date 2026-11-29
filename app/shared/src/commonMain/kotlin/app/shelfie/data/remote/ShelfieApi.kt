@@ -50,6 +50,11 @@ class ShelfieApi(private val client: HttpClient, private val config: ApiConfig) 
         }
     }
 
+    /** Title, image and a provider match for a shared link (see backend/src/preview.ts). */
+    suspend fun preview(url: String): ApiResult<LinkPreview> = call {
+        client.get("$base/v1/preview") { parameter("url", url) }
+    }
+
     private suspend inline fun <reified T> call(request: () -> HttpResponse): ApiResult<T> {
         val response = try {
             request()
@@ -70,3 +75,16 @@ class ShelfieApi(private val client: HttpClient, private val config: ApiConfig) 
         return ApiResult(response.body(), response.headers["x-shelfie-cache"])
     }
 }
+
+@Serializable
+data class LinkMatch(val source: String, val externalId: String, val category: String)
+
+@Serializable
+data class LinkPreview(
+    val url: String,
+    val title: String? = null,
+    val description: String? = null,
+    val imageUrl: String? = null,
+    val siteName: String? = null,
+    val match: LinkMatch? = null,
+)

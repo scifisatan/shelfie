@@ -5,6 +5,7 @@ import app.shelfie.data.account.AccountApi
 import app.shelfie.data.account.AccountRepository
 import app.shelfie.data.sync.SyncEngine
 import app.shelfie.ui.account.AccountViewModel
+import app.shelfie.ui.share.ShareViewModel
 import app.shelfie.data.ItemRepository
 import app.shelfie.data.ListRepository
 import app.shelfie.data.TagRepository
@@ -47,6 +48,7 @@ val dataModule = module {
     single { AccountApi(get(), get(), get()) }
     single { SyncEngine(get(), get<AccountApi>(), get()) }
     single { AccountRepository(get(), get(), get(), get()) }
+    single { app.shelfie.data.backup.BackupService(get(), get()) }
 }
 
 val viewModelModule = module {
@@ -59,6 +61,7 @@ val viewModelModule = module {
     viewModelOf(::SearchViewModel)
     viewModelOf(::TimelineViewModel)
     viewModelOf(::AccountViewModel)
+    viewModelOf(::ShareViewModel)
 }
 
 /** Platform differences for HTTP. [sendUserAgent]: false on the web, where the browser sets it. */
