@@ -24,7 +24,7 @@ run_worker_first = ["/v1/*", "/health"]
 binding = "DB"
 database_name = "shelfie"
 # Placeholder: replace with the real id from `wrangler d1 create shelfie` when deploying.
-database_id = "00000000-0000-0000-0000-000000000000"
+database_id = "3939778b-87e8-4bd3-9852-06d641bdb7d7"
 migrations_dir = "migrations"
 
 # Optional rate limiting for /v1/search and /v1/items (the code skips it when the binding is absent).

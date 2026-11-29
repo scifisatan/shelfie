@@ -1,9 +1,15 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.compose.compiler)
 }
 
 val appName = providers.gradleProperty("app.name").get()
+val localProps = Properties().apply {
+    val file = rootProject.file("local.properties")
+    if (file.exists()) file.inputStream().use(::load)
+}
 
 android {
     namespace = "app.shelfie.android"
@@ -21,9 +27,21 @@ android {
         compose = true
         resValues = true
     }
+    signingConfigs {
+        val storePath = localProps.getProperty("release.storeFile")?.trim()
+        if (!storePath.isNullOrEmpty()) {
+            create("release") {
+                storeFile = file(storePath)
+                storePassword = localProps.getProperty("release.storePassword")
+                keyAlias = localProps.getProperty("release.keyAlias")
+                keyPassword = localProps.getProperty("release.keyPassword")
+            }
+        }
+    }
     buildTypes {
         release {
             isMinifyEnabled = false
+            signingConfig = signingConfigs.findByName("release")
         }
     }
     compileOptions {
