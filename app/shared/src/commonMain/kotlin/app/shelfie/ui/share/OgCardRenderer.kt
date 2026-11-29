@@ -9,6 +9,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
 import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.painter.Painter
@@ -36,7 +37,7 @@ import kotlinx.coroutines.coroutineScope
 
 /**
  * Draws the 1200×630 preview card for a public list (the og:image chat apps show): list title, "by <name>
- * on Shelfie", item count and a fan of up to five covers, in the brand colors. Drawn straight onto an
+ * on Shelfie", item count and a fan of up to four covers, in the brand colors. Drawn straight onto an
  * offscreen canvas, so it works without a window and on every platform; the Worker only stores the result.
  * [attach] is called once from the UI with the platform context and fonts.
  */
@@ -56,60 +57,78 @@ class OgCardRenderer {
     suspend fun renderJpeg(title: String, byline: String, count: String, coverUrls: List<String>): ByteArray? {
         val ctx = context ?: return null
         val textMeasurer = measurer ?: return null
-        val covers = loadCovers(ctx, coverUrls.take(5))
+        val covers = loadCovers(ctx, coverUrls.take(MAX_COVERS))
         val bitmap = ImageBitmap(WIDTH, HEIGHT)
         CanvasDrawScope().draw(Density(1f), LayoutDirection.Ltr, Canvas(bitmap), Size(WIDTH.toFloat(), HEIGHT.toFloat())) {
             drawRect(BACKGROUND)
-            // A soft brand circle behind the covers.
-            drawCircle(CONTAINER, radius = 420f, center = Offset(WIDTH - 230f, HEIGHT / 2f))
-
-            // Covers fanned out on the right, back to front.
-            val coverSize = Size(230f, 345f)
             val n = covers.size
-            covers.forEachIndexed { i, painter ->
-                val fromCenter = i - (n - 1) / 2f
-                val cx = WIDTH - 290f + fromCenter * 92f
-                val cy = HEIGHT / 2f + kotlin.math.abs(fromCenter) * 14f
-                rotate(degrees = fromCenter * 7f, pivot = Offset(cx, cy + 400f)) {
-                    translate(cx - coverSize.width / 2, cy - coverSize.height / 2) {
-                        drawRoundRect(SHADOW, topLeft = Offset(6f, 10f), size = coverSize, cornerRadius = CornerRadius(22f))
-                        val clip = Path().apply {
-                            addRoundRect(androidx.compose.ui.geometry.RoundRect(0f, 0f, coverSize.width, coverSize.height, CornerRadius(22f)))
-                        }
-                        clipPath(clip) {
-                            drawRect(PLACEHOLDER, size = coverSize)
-                            if (painter != null) with(painter) { draw(coverSize) }
+            // Two columns: text on the left, covers on the right. The cover column is clipped so a cover
+            // can never reach the text, whatever the title length.
+            val textLeft = PADDING
+            val textWidth = if (n > 0) TEXT_COLUMN else WIDTH - 2 * PADDING.toInt()
+            if (n > 0) {
+                clipRect(left = COVER_COLUMN_LEFT, top = 0f, right = WIDTH.toFloat(), bottom = HEIGHT.toFloat()) {
+                    val columnCenter = (COVER_COLUMN_LEFT + WIDTH) / 2f
+                    // A soft brand circle behind the covers.
+                    drawCircle(CONTAINER, radius = 290f, center = Offset(columnCenter + 20f, HEIGHT / 2f))
+                    val coverSize = Size(200f, 300f)
+                    covers.forEachIndexed { i, painter ->
+                        val fromCenter = i - (n - 1) / 2f
+                        val cx = columnCenter + fromCenter * 66f
+                        val cy = HEIGHT / 2f + kotlin.math.abs(fromCenter) * 10f
+                        rotate(degrees = fromCenter * 6f, pivot = Offset(cx, cy + 420f)) {
+                            translate(cx - coverSize.width / 2, cy - coverSize.height / 2) {
+                                drawRoundRect(SHADOW, topLeft = Offset(6f, 10f), size = coverSize, cornerRadius = CornerRadius(20f))
+                                val clip = Path().apply {
+                                    addRoundRect(androidx.compose.ui.geometry.RoundRect(0f, 0f, coverSize.width, coverSize.height, CornerRadius(20f)))
+                                }
+                                clipPath(clip) {
+                                    drawRect(PLACEHOLDER, size = coverSize)
+                                    if (painter != null) with(painter) { draw(coverSize) }
+                                }
+                            }
                         }
                     }
                 }
             }
 
-            val left = 72f
-            val textWidth = if (n > 0) 600 else WIDTH - 144
-            val brand = textMeasurer.measure(AppConfig.APP_NAME, TextStyle(color = PRIMARY, fontSize = 34.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.SansSerif))
-            drawText(brand, topLeft = Offset(left, 64f))
+            // The app's typography (Material 3, default family): wordmark, display title, title byline, body count.
+            val brand = textMeasurer.measure(AppConfig.APP_NAME, TextStyle(color = PRIMARY, fontSize = 34.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Default, letterSpacing = 0.5.sp))
+            drawText(brand, topLeft = Offset(textLeft, 56f))
+            val top = 56f + brand.size.height + 32f
+            val bottom = HEIGHT - 56f
 
-            val titleLayout = textMeasurer.measure(
-                title,
-                TextStyle(color = ON_CONTAINER, fontSize = 76.sp, fontWeight = FontWeight.Bold, lineHeight = 84.sp, fontFamily = FontFamily.SansSerif),
-                overflow = TextOverflow.Ellipsis, maxLines = 2, constraints = Constraints(maxWidth = textWidth),
-            )
             val bylineLayout = textMeasurer.measure(
-                byline, TextStyle(color = ON_CONTAINER, fontSize = 38.sp, fontWeight = FontWeight.Medium, fontFamily = FontFamily.SansSerif),
+                byline, TextStyle(color = ON_CONTAINER, fontSize = 34.sp, fontWeight = FontWeight.Medium, fontFamily = FontFamily.Default),
                 overflow = TextOverflow.Ellipsis, maxLines = 1, constraints = Constraints(maxWidth = textWidth),
             )
             val countLayout = textMeasurer.measure(
-                count, TextStyle(color = MUTED, fontSize = 32.sp, fontFamily = FontFamily.SansSerif),
+                count, TextStyle(color = MUTED, fontSize = 28.sp, fontFamily = FontFamily.Default),
                 maxLines = 1, constraints = Constraints(maxWidth = textWidth),
             )
-            // Title block centered vertically between the wordmark and the bottom edge.
-            val block = titleLayout.size.height + 24 + bylineLayout.size.height + 12 + countLayout.size.height
-            var y = (140f + (HEIGHT - 140f - 56f - block) / 2f).coerceAtLeast(140f)
-            drawText(titleLayout, topLeft = Offset(left, y))
-            y += titleLayout.size.height + 24
-            drawText(bylineLayout, topLeft = Offset(left, y))
-            y += bylineLayout.size.height + 12
-            drawText(countLayout, topLeft = Offset(left, y))
+            val below = 20 + bylineLayout.size.height + 8 + countLayout.size.height
+            val titleRoom = (bottom - top - below).toInt()
+            // Largest display size whose title fits in three lines and the room left; the smallest ellipsizes.
+            val titleLayout = TITLE_SIZES.asSequence().map { size ->
+                textMeasurer.measure(
+                    title,
+                    TextStyle(color = ON_CONTAINER, fontSize = size.sp, fontWeight = FontWeight.SemiBold, lineHeight = (size * 1.12f).sp, letterSpacing = (-0.5).sp, fontFamily = FontFamily.Default),
+                    overflow = TextOverflow.Ellipsis, maxLines = 3, constraints = Constraints(maxWidth = textWidth),
+                )
+            }.firstOrNull { !it.hasVisualOverflow && it.size.height <= titleRoom }
+                ?: textMeasurer.measure(
+                    title,
+                    TextStyle(color = ON_CONTAINER, fontSize = TITLE_SIZES.last().sp, fontWeight = FontWeight.SemiBold, lineHeight = (TITLE_SIZES.last() * 1.12f).sp, fontFamily = FontFamily.Default),
+                    overflow = TextOverflow.Ellipsis, maxLines = 3, constraints = Constraints(maxWidth = textWidth, maxHeight = titleRoom.coerceAtLeast(1)),
+                )
+            // Title block centered in the space under the wordmark.
+            val block = titleLayout.size.height + below
+            var y = (top + (bottom - top - block) / 2f).coerceAtLeast(top)
+            drawText(titleLayout, topLeft = Offset(textLeft, y))
+            y += titleLayout.size.height + 20
+            drawText(bylineLayout, topLeft = Offset(textLeft, y))
+            y += bylineLayout.size.height + 8
+            drawText(countLayout, topLeft = Offset(textLeft, y))
         }
         return bitmap.encodeJpeg(85)
     }
@@ -129,6 +148,13 @@ class OgCardRenderer {
     companion object {
         const val WIDTH = 1200
         const val HEIGHT = 630
+        /** Bump when the card's look changes, so published lists re-render and re-upload. */
+        const val VERSION = 2
+        private const val MAX_COVERS = 4
+        private const val PADDING = 64f
+        private const val TEXT_COLUMN = 560
+        private const val COVER_COLUMN_LEFT = 648f
+        private val TITLE_SIZES = listOf(72, 64, 56, 50, 44)
         // Brand palette (same seed as the app theme and the public page).
         private val BACKGROUND = Color(0xFFFFDBD1)
         private val CONTAINER = Color(0xFFFFC7B7)

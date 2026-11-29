@@ -111,7 +111,7 @@ class PublicListRepository(
         rendering.withLock {
             val content = cardContent(listId) ?: return
             val db = databases.get()
-            val signature = content.toString()
+            val signature = "v${OgCardRenderer.VERSION}:$content"
             if (!force && (attempted[listId] == signature || db.syncQueries.getMeta(cardKey(listId)).awaitAsOneOrNull() == signature)) return
             attempted[listId] = signature
             val jpeg = cards.renderJpeg(content.title, content.byline, content.count, content.covers) ?: return
