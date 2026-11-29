@@ -1,0 +1,36 @@
+-- Logbook: one row per meaningful change (status / rating). Same sync columns as other tables.
+CREATE TABLE log_entry (
+    id TEXT NOT NULL PRIMARY KEY,
+    item_id TEXT NOT NULL REFERENCES item(id),
+    list_id TEXT NOT NULL,
+    -- status | rating
+    kind TEXT NOT NULL,
+    status TEXT,
+    rating REAL,
+    occurred_at INTEGER NOT NULL,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL,
+    deleted INTEGER AS kotlin.Boolean NOT NULL DEFAULT 0,
+    dirty INTEGER AS kotlin.Boolean NOT NULL DEFAULT 1
+);
+
+CREATE INDEX log_entry_occurred ON log_entry(occurred_at);
+CREATE INDEX log_entry_item ON log_entry(item_id);
+
+insert:
+INSERT INTO log_entry(id, item_id, list_id, kind, status, rating, occurred_at, created_at, updated_at, deleted, dirty)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 1);
+
+selectRecent:
+SELECT log_entry.*, item.title AS item_title, item.category AS item_category, item.image_url AS item_image_url
+FROM log_entry
+JOIN item ON item.id = log_entry.item_id
+WHERE log_entry.deleted = 0 AND item.deleted = 0
+ORDER BY log_entry.occurred_at DESC
+LIMIT :limit;
+
+selectForItem:
+SELECT * FROM log_entry WHERE item_id = ? AND deleted = 0 ORDER BY occurred_at DESC;
+
+softDeleteForItem:
+UPDATE log_entry SET deleted = 1, dirty = 1, updated_at = :updatedAt WHERE item_id = :itemId AND deleted = 0;

@@ -1,5 +1,6 @@
 -- Sync columns on every table: id is a UUIDv7 string; timestamps are epoch millis (UTC);
--- `deleted` is a tombstone; `dirty` marks rows changed locally since the last successful sync.
+-- `deleted` is a tombstone (rows are never hard-deleted); `dirty` marks rows changed locally
+-- since the last successful sync. Every write bumps updated_at and sets dirty = 1.
 CREATE TABLE folder (
     id TEXT NOT NULL PRIMARY KEY,
     name TEXT NOT NULL,
@@ -10,12 +11,30 @@ CREATE TABLE folder (
     dirty INTEGER AS kotlin.Boolean NOT NULL DEFAULT 1
 );
 
-selectAll:
-SELECT * FROM folder WHERE deleted = 0 ORDER BY position, created_at;
+selectAllWithCounts:
+SELECT folder.*, (
+    SELECT COUNT(*) FROM shelf_list
+    WHERE shelf_list.folder_id = folder.id AND shelf_list.deleted = 0
+) AS list_count
+FROM folder
+WHERE folder.deleted = 0
+ORDER BY folder.position, folder.created_at;
 
-upsert:
-INSERT OR REPLACE INTO folder(id, name, position, created_at, updated_at, deleted, dirty)
-VALUES (?, ?, ?, ?, ?, ?, ?);
+selectById:
+SELECT * FROM folder WHERE id = ?;
+
+insert:
+INSERT INTO folder(id, name, position, created_at, updated_at, deleted, dirty)
+VALUES (?, ?, ?, ?, ?, 0, 1);
+
+rename:
+UPDATE folder SET name = :name, updated_at = :updatedAt, dirty = 1 WHERE id = :id;
+
+setPosition:
+UPDATE folder SET position = :position, updated_at = :updatedAt, dirty = 1 WHERE id = :id;
 
 softDelete:
 UPDATE folder SET deleted = 1, dirty = 1, updated_at = :updatedAt WHERE id = :id;
+
+selectDirty:
+SELECT * FROM folder WHERE dirty = 1;

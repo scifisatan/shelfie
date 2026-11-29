@@ -3,16 +3,24 @@ CREATE TABLE item (
     list_id TEXT NOT NULL REFERENCES shelf_list(id),
     category TEXT NOT NULL,
     title TEXT NOT NULL,
-    -- Remote image URL from the metadata provider (never re-hosted).
+    -- Creator / subtitle: director, author, developer, artist, winery...
+    subtitle TEXT,
+    year INTEGER,
+    -- Remote image URL from the metadata provider or typed by the user. Images are never stored.
     image_url TEXT,
-    -- Provider identity, e.g. source = "tmdb", external_id = "603".
+    link TEXT,
+    -- Provider identity, e.g. source = "tmdb", external_id = "603" (null for manual items).
     external_id TEXT,
     source TEXT,
+    -- planned | in_progress | completed
     status TEXT NOT NULL DEFAULT 'planned',
+    -- 0.5 .. 5.0 in 0.5 steps; only meaningful once completed.
     rating REAL,
     notes TEXT,
     pinned INTEGER AS kotlin.Boolean NOT NULL DEFAULT 0,
     position INTEGER NOT NULL DEFAULT 0,
+    completed_at INTEGER,
+    last_interaction_at INTEGER NOT NULL,
     created_at INTEGER NOT NULL,
     updated_at INTEGER NOT NULL,
     deleted INTEGER AS kotlin.Boolean NOT NULL DEFAULT 0,
@@ -23,14 +31,64 @@ CREATE INDEX item_list ON item(list_id);
 CREATE INDEX item_external ON item(source, external_id);
 
 selectByList:
-SELECT * FROM item WHERE list_id = ? AND deleted = 0 ORDER BY pinned DESC, position, created_at DESC;
+SELECT * FROM item WHERE list_id = ? AND deleted = 0;
+
+selectById:
+SELECT * FROM item WHERE id = ?;
+
+search:
+SELECT item.*, shelf_list.name AS list_name
+FROM item
+JOIN shelf_list ON shelf_list.id = item.list_id
+WHERE item.deleted = 0 AND shelf_list.deleted = 0 AND (
+    item.title LIKE '%' || :query || '%'
+    OR item.subtitle LIKE '%' || :query || '%'
+    OR item.notes LIKE '%' || :query || '%'
+)
+ORDER BY item.last_interaction_at DESC
+LIMIT 200;
 
 insert:
-INSERT INTO item(id, list_id, category, title, image_url, external_id, source, status, rating, notes, pinned, position, created_at, updated_at, deleted, dirty)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 1);
+INSERT INTO item(
+    id, list_id, category, title, subtitle, year, image_url, link, external_id, source,
+    status, rating, notes, pinned, position, completed_at, last_interaction_at,
+    created_at, updated_at, deleted, dirty
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 1);
 
-updateStatus:
-UPDATE item SET status = :status, updated_at = :updatedAt, dirty = 1 WHERE id = :id;
+updateDetails:
+UPDATE item SET
+    title = :title, subtitle = :subtitle, year = :year, image_url = :imageUrl, link = :link,
+    category = :category, last_interaction_at = :updatedAt, updated_at = :updatedAt, dirty = 1
+WHERE id = :id;
+
+setStatus:
+UPDATE item SET
+    status = :status, completed_at = :completedAt,
+    last_interaction_at = :updatedAt, updated_at = :updatedAt, dirty = 1
+WHERE id = :id;
+
+setRating:
+UPDATE item SET rating = :rating, last_interaction_at = :updatedAt, updated_at = :updatedAt, dirty = 1
+WHERE id = :id;
+
+setNotes:
+UPDATE item SET notes = :notes, last_interaction_at = :updatedAt, updated_at = :updatedAt, dirty = 1
+WHERE id = :id;
+
+setPinned:
+UPDATE item SET pinned = :pinned, updated_at = :updatedAt, dirty = 1 WHERE id = :id;
+
+setPosition:
+UPDATE item SET position = :position, updated_at = :updatedAt, dirty = 1 WHERE id = :id;
+
+moveToList:
+UPDATE item SET list_id = :listId, position = :position, updated_at = :updatedAt, dirty = 1 WHERE id = :id;
 
 softDelete:
 UPDATE item SET deleted = 1, dirty = 1, updated_at = :updatedAt WHERE id = :id;
+
+softDeleteByList:
+UPDATE item SET deleted = 1, dirty = 1, updated_at = :updatedAt WHERE list_id = :listId AND deleted = 0;
+
+selectDirty:
+SELECT * FROM item WHERE dirty = 1;

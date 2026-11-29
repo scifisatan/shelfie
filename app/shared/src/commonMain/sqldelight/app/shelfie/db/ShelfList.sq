@@ -1,11 +1,13 @@
 -- A user list ("Movies to watch", "Books 2026"...). Table is `shelf_list` because `list`
 -- would generate a Kotlin class that shadows kotlin.collections.List.
+-- category is a Category key, or "mixed" for lists holding several categories.
+-- sort is the list's persisted sort mode (SortMode key).
 CREATE TABLE shelf_list (
     id TEXT NOT NULL PRIMARY KEY,
     folder_id TEXT REFERENCES folder(id),
     name TEXT NOT NULL,
     category TEXT NOT NULL,
-    emoji TEXT,
+    sort TEXT NOT NULL DEFAULT 'manual',
     position INTEGER NOT NULL DEFAULT 0,
     created_at INTEGER NOT NULL,
     updated_at INTEGER NOT NULL,
@@ -15,29 +17,40 @@ CREATE TABLE shelf_list (
 
 CREATE INDEX shelf_list_folder ON shelf_list(folder_id);
 
-selectAll:
-SELECT * FROM shelf_list WHERE deleted = 0 ORDER BY position, created_at DESC;
+selectAllWithCounts:
+SELECT shelf_list.*,
+    (SELECT COUNT(*) FROM item WHERE item.list_id = shelf_list.id AND item.deleted = 0) AS item_count,
+    (SELECT COUNT(*) FROM item WHERE item.list_id = shelf_list.id AND item.deleted = 0 AND item.status = 'completed') AS completed_count
+FROM shelf_list
+WHERE shelf_list.deleted = 0
+ORDER BY shelf_list.position, shelf_list.created_at;
 
 selectById:
 SELECT * FROM shelf_list WHERE id = ?;
 
-selectAllWithItemCount:
-SELECT shelf_list.*, (
-    SELECT COUNT(*) FROM item WHERE item.list_id = shelf_list.id AND item.deleted = 0
-) AS item_count
-FROM shelf_list
-WHERE shelf_list.deleted = 0
-ORDER BY shelf_list.position, shelf_list.created_at DESC;
-
 insert:
-INSERT INTO shelf_list(id, folder_id, name, category, emoji, position, created_at, updated_at, deleted, dirty)
+INSERT INTO shelf_list(id, folder_id, name, category, sort, position, created_at, updated_at, deleted, dirty)
 VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, 1);
 
 rename:
 UPDATE shelf_list SET name = :name, updated_at = :updatedAt, dirty = 1 WHERE id = :id;
 
+setFolder:
+UPDATE shelf_list SET folder_id = :folderId, position = :position, updated_at = :updatedAt, dirty = 1 WHERE id = :id;
+
+setPosition:
+UPDATE shelf_list SET position = :position, updated_at = :updatedAt, dirty = 1 WHERE id = :id;
+
+setSort:
+UPDATE shelf_list SET sort = :sort, updated_at = :updatedAt, dirty = 1 WHERE id = :id;
+
 softDelete:
 UPDATE shelf_list SET deleted = 1, dirty = 1, updated_at = :updatedAt WHERE id = :id;
+
+-- When a folder is deleted its lists move back to the top level.
+clearFolder:
+UPDATE shelf_list SET folder_id = NULL, updated_at = :updatedAt, dirty = 1
+WHERE folder_id = :folderId AND deleted = 0;
 
 selectDirty:
 SELECT * FROM shelf_list WHERE dirty = 1;

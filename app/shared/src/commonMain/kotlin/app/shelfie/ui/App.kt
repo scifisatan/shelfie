@@ -12,21 +12,32 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
-import app.shelfie.ui.lists.ListsScreen
-import app.shelfie.ui.navigation.ListsRoute
+import androidx.navigation.toRoute
+import app.shelfie.ui.home.HomeScreen
+import app.shelfie.ui.item.ItemDetailPane
+import app.shelfie.ui.list.ListScreen
+import app.shelfie.ui.logbook.LogbookScreen
+import app.shelfie.ui.navigation.FolderRoute
+import app.shelfie.ui.navigation.HomeRoute
+import app.shelfie.ui.navigation.ItemRoute
+import app.shelfie.ui.navigation.ListRoute
+import app.shelfie.ui.navigation.LogbookRoute
 import app.shelfie.ui.navigation.SearchRoute
-import app.shelfie.ui.navigation.SettingsRoute
+import app.shelfie.ui.navigation.TagRoute
+import app.shelfie.ui.navigation.TagsRoute
 import app.shelfie.ui.navigation.TopLevelDestination
-import app.shelfie.ui.placeholder.PlaceholderScreen
+import app.shelfie.ui.search.SearchScreen
+import app.shelfie.ui.tags.TagItemsScreen
+import app.shelfie.ui.tags.TagsScreen
 import app.shelfie.ui.theme.ShelfieTheme
-import coil3.compose.setSingletonImageLoaderFactory
 import coil3.ImageLoader
+import coil3.compose.setSingletonImageLoaderFactory
 import coil3.network.ktor3.KtorNetworkFetcherFactory
 
 @Composable
 fun App() {
     setSingletonImageLoaderFactory { context ->
-        // Item artwork is loaded straight from provider URLs (TMDB, Open Library, ...).
+        // Item artwork is loaded straight from provider URLs; images are never stored by us.
         ImageLoader.Builder(context)
             .components { add(KtorNetworkFetcherFactory()) }
             .build()
@@ -57,10 +68,44 @@ fun App() {
                 }
             },
         ) {
-            NavHost(navController = navController, startDestination = ListsRoute) {
-                composable<ListsRoute> { ListsScreen() }
-                composable<SearchRoute> { PlaceholderScreen("Search", "Find movies, books, games and more. Coming in M2.") }
-                composable<SettingsRoute> { PlaceholderScreen("Settings", "Account, sync and appearance. Coming soon.") }
+            val openItem: (String) -> Unit = { navController.navigate(ItemRoute(it)) }
+            NavHost(navController = navController, startDestination = HomeRoute) {
+                composable<HomeRoute> {
+                    HomeScreen(
+                        folderId = null,
+                        onOpenList = { navController.navigate(ListRoute(it)) },
+                        onOpenFolder = { navController.navigate(FolderRoute(it)) },
+                        onBack = {},
+                    )
+                }
+                composable<FolderRoute> { entry ->
+                    HomeScreen(
+                        folderId = entry.toRoute<FolderRoute>().folderId,
+                        onOpenList = { navController.navigate(ListRoute(it)) },
+                        onOpenFolder = { navController.navigate(FolderRoute(it)) },
+                        onBack = { navController.popBackStack() },
+                    )
+                }
+                composable<ListRoute> { entry ->
+                    ListScreen(listId = entry.toRoute<ListRoute>().listId, onBack = { navController.popBackStack() })
+                }
+                composable<ItemRoute> { entry ->
+                    ItemDetailPane(
+                        itemId = entry.toRoute<ItemRoute>().itemId,
+                        showBack = true,
+                        onBack = { navController.popBackStack() },
+                    )
+                }
+                composable<SearchRoute> { SearchScreen(onOpenItem = openItem) }
+                composable<TagsRoute> { TagsScreen(onOpenTag = { navController.navigate(TagRoute(it)) }) }
+                composable<TagRoute> { entry ->
+                    TagItemsScreen(
+                        tagId = entry.toRoute<TagRoute>().tagId,
+                        onBack = { navController.popBackStack() },
+                        onOpenItem = openItem,
+                    )
+                }
+                composable<LogbookRoute> { LogbookScreen(onOpenItem = openItem) }
             }
         }
     }

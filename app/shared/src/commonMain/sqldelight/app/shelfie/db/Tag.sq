@@ -8,6 +8,8 @@ CREATE TABLE tag (
     dirty INTEGER AS kotlin.Boolean NOT NULL DEFAULT 1
 );
 
+-- Links are tombstoned too, and revived (deleted = 0) when re-added, so the
+-- (item_id, tag_id) pair stays unique across devices.
 CREATE TABLE item_tag (
     id TEXT NOT NULL PRIMARY KEY,
     item_id TEXT NOT NULL REFERENCES item(id),
@@ -20,11 +22,62 @@ CREATE TABLE item_tag (
 
 CREATE UNIQUE INDEX item_tag_pair ON item_tag(item_id, tag_id);
 
-selectAllTags:
-SELECT * FROM tag WHERE deleted = 0 ORDER BY name;
+selectAllWithCounts:
+SELECT tag.*, (
+    SELECT COUNT(*) FROM item_tag
+    JOIN item ON item.id = item_tag.item_id
+    JOIN shelf_list ON shelf_list.id = item.list_id
+    WHERE item_tag.tag_id = tag.id AND item_tag.deleted = 0 AND item.deleted = 0 AND shelf_list.deleted = 0
+) AS item_count
+FROM tag
+WHERE tag.deleted = 0
+ORDER BY tag.name COLLATE NOCASE;
+
+selectById:
+SELECT * FROM tag WHERE id = ?;
+
+insertTag:
+INSERT INTO tag(id, name, color, created_at, updated_at, deleted, dirty)
+VALUES (?, ?, ?, ?, ?, 0, 1);
+
+renameTag:
+UPDATE tag SET name = :name, updated_at = :updatedAt, dirty = 1 WHERE id = :id;
+
+softDeleteTag:
+UPDATE tag SET deleted = 1, dirty = 1, updated_at = :updatedAt WHERE id = :id;
+
+softDeleteLinksForTag:
+UPDATE item_tag SET deleted = 1, dirty = 1, updated_at = :updatedAt WHERE tag_id = :tagId AND deleted = 0;
+
+selectLink:
+SELECT * FROM item_tag WHERE item_id = ? AND tag_id = ?;
+
+insertLink:
+INSERT INTO item_tag(id, item_id, tag_id, created_at, updated_at, deleted, dirty)
+VALUES (?, ?, ?, ?, ?, 0, 1);
+
+setLinkDeleted:
+UPDATE item_tag SET deleted = :deleted, dirty = 1, updated_at = :updatedAt WHERE id = :id;
 
 selectTagsForItem:
 SELECT tag.* FROM tag
 JOIN item_tag ON item_tag.tag_id = tag.id
 WHERE item_tag.item_id = ? AND item_tag.deleted = 0 AND tag.deleted = 0
-ORDER BY tag.name;
+ORDER BY tag.name COLLATE NOCASE;
+
+selectLinksForList:
+SELECT item_tag.item_id, item_tag.tag_id FROM item_tag
+JOIN item ON item.id = item_tag.item_id
+JOIN tag ON tag.id = item_tag.tag_id
+WHERE item.list_id = ? AND item_tag.deleted = 0 AND tag.deleted = 0;
+
+selectItemsForTag:
+SELECT item.*, shelf_list.name AS list_name
+FROM item_tag
+JOIN item ON item.id = item_tag.item_id
+JOIN shelf_list ON shelf_list.id = item.list_id
+WHERE item_tag.tag_id = ? AND item_tag.deleted = 0 AND item.deleted = 0 AND shelf_list.deleted = 0
+ORDER BY item.last_interaction_at DESC;
+
+softDeleteLinksForItem:
+UPDATE item_tag SET deleted = 1, dirty = 1, updated_at = :updatedAt WHERE item_id = :itemId AND deleted = 0;
