@@ -20,3 +20,6 @@ actual fun ImageBitmap.encodePng(): ByteArray =
     Image.makeFromBitmap(asSkiaBitmap()).encodeToData(EncodedImageFormat.PNG)!!.bytes
 
 actual val appLockSupported: Boolean = false
+
+@Composable
+actual fun rememberTextSharer(): ((String, String) -> Unit)? = null

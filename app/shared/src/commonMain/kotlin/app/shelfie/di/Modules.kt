@@ -49,6 +49,7 @@ val dataModule = module {
     single { SyncEngine(get(), get<AccountApi>(), get()) }
     single { AccountRepository(get(), get(), get(), get()) }
     single { app.shelfie.data.backup.BackupService(get(), get()) }
+    single { app.shelfie.data.account.PublicListRepository(get(), get(), get()) }
 }
 
 val viewModelModule = module {
@@ -62,6 +63,7 @@ val viewModelModule = module {
     viewModelOf(::TimelineViewModel)
     viewModelOf(::AccountViewModel)
     viewModelOf(::ShareViewModel)
+    viewModel { params -> app.shelfie.ui.list.PublishViewModel(params.get(), get(), get()) }
 }
 
 /** Platform differences for HTTP. [sendUserAgent]: false on the web, where the browser sets it. */

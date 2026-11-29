@@ -22,3 +22,7 @@ expect fun ImageBitmap.encodePng(): ByteArray
 
 /** Whether this platform offers the biometric app lock (Android only). */
 expect val appLockSupported: Boolean
+
+/** Shares a link: Android's share sheet, the Web Share API where the browser has it. Null where unsupported. */
+@Composable
+expect fun rememberTextSharer(): ((text: String, title: String) -> Unit)?

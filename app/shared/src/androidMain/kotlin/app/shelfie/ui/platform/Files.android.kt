@@ -67,3 +67,18 @@ actual fun ImageBitmap.encodePng(): ByteArray =
     ByteArrayOutputStream().also { asAndroidBitmap().compress(Bitmap.CompressFormat.PNG, 100, it) }.toByteArray()
 
 actual val appLockSupported: Boolean = true
+
+@Composable
+actual fun rememberTextSharer(): ((String, String) -> Unit)? {
+    val context = LocalContext.current
+    return remember(context) {
+        { text: String, title: String ->
+            val send = Intent(Intent.ACTION_SEND).apply {
+                type = "text/plain"
+                putExtra(Intent.EXTRA_TEXT, text)
+                putExtra(Intent.EXTRA_SUBJECT, title)
+            }
+            context.startActivity(Intent.createChooser(send, title).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        }
+    }
+}

@@ -110,6 +110,7 @@ class SyncEngine(
             db.syncQueries.deleteMeta(CURSOR)
             db.syncQueries.deleteMeta(LAST_SYNCED)
             db.syncQueries.deleteMeta(ACCOUNT)
+            db.syncQueries.deletePublic()
             if (removeData) {
                 for (table in SYNC_TABLES.reversed()) driver.execute(null, "DELETE FROM ${table.name}", 0).await()
                 driver.execute(null, "DELETE FROM tv_episode", 0).await()

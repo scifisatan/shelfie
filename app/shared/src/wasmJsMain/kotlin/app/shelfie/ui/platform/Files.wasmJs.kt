@@ -73,3 +73,10 @@ actual fun ImageBitmap.encodePng(): ByteArray =
     Image.makeFromBitmap(asSkiaBitmap()).encodeToData(EncodedImageFormat.PNG)!!.bytes
 
 actual val appLockSupported: Boolean = false
+
+private fun canWebShare(): Boolean = js("typeof navigator.share === 'function'")
+private fun webShare(url: String, title: String): Unit = js("{ navigator.share({ url: url, title: title }).catch(function () {}); }")
+
+@Composable
+actual fun rememberTextSharer(): ((String, String) -> Unit)? =
+    remember { if (canWebShare()) { text: String, title: String -> webShare(text, title) } else null }

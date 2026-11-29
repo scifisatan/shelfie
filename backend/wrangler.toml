@@ -13,12 +13,12 @@ APP_NAME = "Shelfie"
 
 # The Compose Multiplatform wasm web app, built with:
 #   cd ../app && ./gradlew :webApp:wasmJsBrowserDistribution
-# API routes run in the Worker first; everything else is served from the bundle (SPA fallback).
+# API routes and public list pages (/l/<slug>) run in the Worker first; everything else is served from the bundle (SPA fallback).
 [assets]
 directory = "../app/webApp/build/dist/wasmJs/productionExecutable"
 binding = "ASSETS"
 not_found_handling = "single-page-application"
-run_worker_first = ["/v1/*", "/health"]
+run_worker_first = ["/v1/*", "/health", "/l/*"]
 
 [[d1_databases]]
 binding = "DB"

@@ -176,10 +176,11 @@ export async function pull(db: D1Database, userId: string, cursor: number, limit
   return { changes, cursor: page.length ? page[page.length - 1]!.v : cursor, hasMore: merged.length > limit };
 }
 
-/** Removes everything stored for [userId]: synced rows, sessions, the sync counter and the user. */
+/** Removes everything stored for [userId]: synced rows, public links, sessions, the sync counter and the user. */
 export async function deleteAccount(db: D1Database, userId: string): Promise<void> {
   await db.batch([
     ...TABLE_NAMES.map((t) => db.prepare(`DELETE FROM ${t} WHERE user_id = ?`).bind(userId)),
+    db.prepare("DELETE FROM public_list WHERE user_id = ?").bind(userId),
     db.prepare("DELETE FROM sync_state WHERE user_id = ?").bind(userId),
     db.prepare("DELETE FROM auth_session WHERE user_id = ?").bind(userId),
     db.prepare("DELETE FROM app_user WHERE id = ?").bind(userId),

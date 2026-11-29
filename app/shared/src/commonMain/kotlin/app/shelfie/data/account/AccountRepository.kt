@@ -23,6 +23,7 @@ import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.contentType
+import io.ktor.http.encodeURLPathPart
 import io.ktor.http.isSuccess
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.FlowPreview
@@ -54,6 +55,10 @@ class MemoryTokenStore : TokenStore {
 @Serializable private data class SessionResponse(val token: String, val user: AccountUser)
 @Serializable private data class MeResponse(val user: AccountUser)
 @Serializable private data class IdTokenBody(val idToken: String)
+@Serializable data class PublicOptions(val showNotes: Boolean = false, val showRatings: Boolean = true, val showStatuses: Boolean = true)
+@Serializable data class PublishRequest(val listId: String, val showNotes: Boolean, val showRatings: Boolean, val showStatuses: Boolean)
+@Serializable data class PublicListDto(val listId: String, val slug: String, val url: String, val options: PublicOptions = PublicOptions(), val updatedAt: Long = 0)
+@Serializable private data class PublicListsResponse(val lists: List<PublicListDto> = emptyList())
 @Serializable private data class DevBody(val email: String, val name: String? = null)
 
 /** The Worker's account routes: sign-in, the current user, sign-out, account deletion and sync. */
@@ -68,6 +73,14 @@ class AccountApi(private val client: HttpClient, private val config: ApiConfig, 
     suspend fun signInDev(email: String, name: String?): AccountUser = session { client.post("$base/v1/auth/dev") { json(DevBody.serializer(), DevBody(email, name)) } }
     suspend fun signOut() { runCatching { call(Ok.serializer()) { client.post("$base/v1/auth/signout") { auth(); json(Ok.serializer(), Ok()) } } }; tokens.set(null) }
     suspend fun deleteAccount() { call(Ok.serializer()) { client.delete("$base/v1/account") { auth() } }; tokens.set(null) }
+
+    suspend fun publishList(body: PublishRequest): PublicListDto =
+        call(PublicListDto.serializer()) { client.post("$base/v1/public-lists") { auth(); json(PublishRequest.serializer(), body) } }
+    suspend fun unpublishList(listId: String) {
+        call(Ok.serializer()) { client.delete("$base/v1/public-lists/${listId.encodeURLPathPart()}") { auth() } }
+    }
+    suspend fun myPublicLists(): List<PublicListDto> =
+        call(PublicListsResponse.serializer()) { client.get("$base/v1/public-lists") { auth() } }.lists
 
     override suspend fun sync(request: SyncRequest): SyncResponse =
         call(SyncResponse.serializer()) { client.post("$base/v1/sync") { auth(); json(SyncRequest.serializer(), request) } }
@@ -95,7 +108,13 @@ class AccountApi(private val client: HttpClient, private val config: ApiConfig, 
             throw ApiException.Offline(e)
         }
         val text = response.bodyAsText()
-        if (!response.status.isSuccess()) throw ApiException.Http(response.status.value, null, "Server error ${response.status.value}")
+        if (!response.status.isSuccess()) {
+            val code = runCatching {
+                (apiJson.parseToJsonElement(text) as? kotlinx.serialization.json.JsonObject)?.get("error")
+                    ?.let { (it as? kotlinx.serialization.json.JsonPrimitive)?.content }
+            }.getOrNull()
+            throw ApiException.Http(response.status.value, code, "Server error ${response.status.value}")
+        }
         return apiJson.decodeFromString(serializer, text)
     }
 }

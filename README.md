@@ -162,6 +162,10 @@ Routes (all Zod-validated, JSON, CORS for GET):
   `match` names the catalog item for TMDB, Open Library, RAWG, AniList, TVmaze and Apple Music/Podcasts pages.
   SSRF guards: http(s) and default ports only, no IP literals or local host names, redirects re-checked
   (max 3), 5 s timeout, 512 KB read. Cached a day in the edge cache.
+- `POST /v1/public-lists { listId, showNotes, showRatings, showStatuses }` publishes a synced list (or updates
+  its options) and returns `{ listId, slug, url, options }`; `GET /v1/public-lists` lists mine;
+  `DELETE /v1/public-lists/:listId` makes it private again (signed in)
+- `GET /l/:slug` the public page (server-rendered HTML, see "Public lists")
 - `POST /v1/sync { cursor, changes }` returns `{ changes, cursor, hasMore, accepted }` (see below)
 - Everything else is served from the built web app (Workers static assets, SPA fallback). Build it
   first with `./gradlew :webApp:wasmJsBrowserDistribution` so `wrangler dev` serves the UI too.
@@ -271,6 +275,36 @@ an item's details are refreshed.
 to update the deployed Worker. No new D1 migration in M5 (M4 added
 `0004_auth_sync.sql`; if the deployed D1 predates M4, apply migrations with
 `npx wrangler d1 migrations apply shelfie --remote`).
+
+## Public lists (M6)
+
+A signed-in user can publish a list: list ⋮ → **Publish to web**. Options: show statuses (on), show
+ratings (on), show notes (off). The app syncs first, then the Worker issues an unguessable 10-character
+link, `https://<worker>/l/<slug>`. The sheet shows the link with **Copy link** and **Share** (Android share
+sheet; the Web Share API where the browser has it), lets you change options, and **Make private**
+turns the link off at once. Publishing again later gives a new link. A globe icon in the list's top bar
+marks a public list.
+
+The page is plain server-rendered HTML from the Worker (not the wasm app; no JavaScript): it's built
+live from the owner's synced rows (non-deleted items), shows the owner's first name and avatar, a cover
+grid, and per item the cover, title, creator, year, status and rating as allowed. It follows the system
+light/dark setting and has Open Graph/Twitter tags (title, "N items", first cover as the image), so links
+unfurl in chat apps. All user text is HTML-escaped and a strict Content-Security-Policy is sent.
+Pages are cached for 60 s at the edge; the publish row is checked on every request, so making a list
+private takes effect immediately, and option changes skip the cache. Pages carry
+`<meta name="robots" content="noindex">` and `X-Robots-Tag: noindex`: remove both in
+`backend/src/publicLists.ts` / `index.ts` to let search engines index public lists.
+
+Deleting the account deletes its public links. Data: D1 table `public_list` (migration `0005`).
+
+**Status.** Compiles (Android APK, web bundle, backend typecheck); not run or tested.
+
+**To ship it** (backend changed, new migration), from `backend/`:
+
+```
+npx wrangler d1 migrations apply shelfie --remote   # applies 0005_public_list.sql (and 0004 if missing)
+npx wrangler deploy                                 # also picks up the /l/* route in wrangler.toml
+```
 
 ## Data model (sync-ready)
 

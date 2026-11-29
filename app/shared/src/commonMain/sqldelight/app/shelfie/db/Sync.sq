@@ -146,3 +146,10 @@ SELECT
     (SELECT COUNT(*) FROM item WHERE dirty = 1) +
     (SELECT COUNT(*) FROM tag WHERE dirty = 1) +
     (SELECT COUNT(*) FROM item_tag WHERE dirty = 1);
+
+-- Published (public) lists, stored as sync_meta rows "public:<listId>" -> JSON from the Worker.
+selectPublic:
+SELECT key, value FROM sync_meta WHERE key LIKE 'public:%';
+
+deletePublic:
+DELETE FROM sync_meta WHERE key LIKE 'public:%';
