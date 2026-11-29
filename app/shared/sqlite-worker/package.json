@@ -1,0 +1,10 @@
+{
+  "name": "shelfie-sqlite-worker",
+  "version": "0.1.0",
+  "private": true,
+  "description": "SQLDelight web-worker-driver implementation backed by the official SQLite WASM build, persisted to OPFS (opfs-sahpool VFS).",
+  "main": "sqlite.worker.js",
+  "peerDependencies": {
+    "@sqlite.org/sqlite-wasm": "*"
+  }
+}

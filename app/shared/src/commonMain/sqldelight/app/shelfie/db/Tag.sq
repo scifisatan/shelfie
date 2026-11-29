@@ -1,0 +1,30 @@
+CREATE TABLE tag (
+    id TEXT NOT NULL PRIMARY KEY,
+    name TEXT NOT NULL,
+    color INTEGER,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL,
+    deleted INTEGER AS kotlin.Boolean NOT NULL DEFAULT 0,
+    dirty INTEGER AS kotlin.Boolean NOT NULL DEFAULT 1
+);
+
+CREATE TABLE item_tag (
+    id TEXT NOT NULL PRIMARY KEY,
+    item_id TEXT NOT NULL REFERENCES item(id),
+    tag_id TEXT NOT NULL REFERENCES tag(id),
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL,
+    deleted INTEGER AS kotlin.Boolean NOT NULL DEFAULT 0,
+    dirty INTEGER AS kotlin.Boolean NOT NULL DEFAULT 1
+);
+
+CREATE UNIQUE INDEX item_tag_pair ON item_tag(item_id, tag_id);
+
+selectAllTags:
+SELECT * FROM tag WHERE deleted = 0 ORDER BY name;
+
+selectTagsForItem:
+SELECT tag.* FROM tag
+JOIN item_tag ON item_tag.tag_id = tag.id
+WHERE item_tag.item_id = ? AND item_tag.deleted = 0 AND tag.deleted = 0
+ORDER BY tag.name;

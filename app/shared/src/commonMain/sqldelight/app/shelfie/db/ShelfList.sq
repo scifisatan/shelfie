@@ -1,0 +1,43 @@
+-- A user list ("Movies to watch", "Books 2026"...). Table is `shelf_list` because `list`
+-- would generate a Kotlin class that shadows kotlin.collections.List.
+CREATE TABLE shelf_list (
+    id TEXT NOT NULL PRIMARY KEY,
+    folder_id TEXT REFERENCES folder(id),
+    name TEXT NOT NULL,
+    category TEXT NOT NULL,
+    emoji TEXT,
+    position INTEGER NOT NULL DEFAULT 0,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL,
+    deleted INTEGER AS kotlin.Boolean NOT NULL DEFAULT 0,
+    dirty INTEGER AS kotlin.Boolean NOT NULL DEFAULT 1
+);
+
+CREATE INDEX shelf_list_folder ON shelf_list(folder_id);
+
+selectAll:
+SELECT * FROM shelf_list WHERE deleted = 0 ORDER BY position, created_at DESC;
+
+selectById:
+SELECT * FROM shelf_list WHERE id = ?;
+
+selectAllWithItemCount:
+SELECT shelf_list.*, (
+    SELECT COUNT(*) FROM item WHERE item.list_id = shelf_list.id AND item.deleted = 0
+) AS item_count
+FROM shelf_list
+WHERE shelf_list.deleted = 0
+ORDER BY shelf_list.position, shelf_list.created_at DESC;
+
+insert:
+INSERT INTO shelf_list(id, folder_id, name, category, emoji, position, created_at, updated_at, deleted, dirty)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, 1);
+
+rename:
+UPDATE shelf_list SET name = :name, updated_at = :updatedAt, dirty = 1 WHERE id = :id;
+
+softDelete:
+UPDATE shelf_list SET deleted = 1, dirty = 1, updated_at = :updatedAt WHERE id = :id;
+
+selectDirty:
+SELECT * FROM shelf_list WHERE dirty = 1;

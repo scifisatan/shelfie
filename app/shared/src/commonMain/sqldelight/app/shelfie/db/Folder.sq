@@ -1,0 +1,21 @@
+-- Sync columns on every table: id is a UUIDv7 string; timestamps are epoch millis (UTC);
+-- `deleted` is a tombstone; `dirty` marks rows changed locally since the last successful sync.
+CREATE TABLE folder (
+    id TEXT NOT NULL PRIMARY KEY,
+    name TEXT NOT NULL,
+    position INTEGER NOT NULL DEFAULT 0,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL,
+    deleted INTEGER AS kotlin.Boolean NOT NULL DEFAULT 0,
+    dirty INTEGER AS kotlin.Boolean NOT NULL DEFAULT 1
+);
+
+selectAll:
+SELECT * FROM folder WHERE deleted = 0 ORDER BY position, created_at;
+
+upsert:
+INSERT OR REPLACE INTO folder(id, name, position, created_at, updated_at, deleted, dirty)
+VALUES (?, ?, ?, ?, ?, ?, ?);
+
+softDelete:
+UPDATE folder SET deleted = 1, dirty = 1, updated_at = :updatedAt WHERE id = :id;

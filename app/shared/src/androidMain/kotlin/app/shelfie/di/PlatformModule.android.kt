@@ -1,0 +1,19 @@
+package app.shelfie.di
+
+import app.cash.sqldelight.async.coroutines.synchronous
+import app.cash.sqldelight.driver.android.AndroidSqliteDriver
+import app.shelfie.data.db.DriverFactory
+import app.shelfie.data.remote.ApiConfig
+import app.shelfie.db.ShelfieDatabase
+import org.koin.android.ext.koin.androidContext
+import org.koin.core.module.Module
+import org.koin.dsl.module
+
+actual val platformModule: Module = module {
+    single<DriverFactory> {
+        val context = androidContext()
+        DriverFactory { AndroidSqliteDriver(ShelfieDatabase.Schema.synchronous(), context, "shelfie.db") }
+    }
+    // 10.0.2.2 is the host machine from the Android emulator (`wrangler dev` listens on 8787).
+    single { ApiConfig(baseUrl = "http://10.0.2.2:8787") }
+}

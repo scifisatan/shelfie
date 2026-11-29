@@ -1,0 +1,136 @@
+import org.jetbrains.kotlin.gradle.ExperimentalWasmDsl
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+
+plugins {
+    alias(libs.plugins.kotlin.multiplatform)
+    alias(libs.plugins.android.kmp.library)
+    alias(libs.plugins.kotlin.serialization)
+    alias(libs.plugins.compose.compiler)
+    alias(libs.plugins.compose.multiplatform)
+    alias(libs.plugins.sqldelight)
+}
+
+val appName = providers.gradleProperty("app.name").get()
+val appId = providers.gradleProperty("app.id").get()
+
+kotlin {
+    android {
+        namespace = "app.shelfie.shared"
+        compileSdk = libs.versions.android.compileSdk.get().toInt()
+        minSdk = libs.versions.android.minSdk.get().toInt()
+        compilerOptions { jvmTarget.set(JvmTarget.JVM_17) }
+        androidResources { enable = true }
+    }
+
+    iosArm64()
+    iosSimulatorArm64()
+
+    @OptIn(ExperimentalWasmDsl::class)
+    wasmJs {
+        browser()
+    }
+
+    compilerOptions {
+        freeCompilerArgs.add("-Xexpect-actual-classes")
+        optIn.addAll(
+            "kotlin.uuid.ExperimentalUuidApi",
+            "kotlin.time.ExperimentalTime",
+            "androidx.compose.material3.ExperimentalMaterial3Api",
+            "androidx.compose.material3.ExperimentalMaterial3ExpressiveApi",
+        )
+    }
+
+    sourceSets {
+        commonMain.dependencies {
+            implementation(libs.compose.runtime)
+            implementation(libs.compose.foundation)
+            implementation(libs.compose.ui)
+            implementation(libs.compose.components.resources)
+            implementation(libs.compose.ui.tooling.preview)
+            implementation(libs.compose.material3)
+            implementation(libs.compose.material3.navigation.suite)
+            implementation(libs.compose.material.icons.core)
+            implementation(libs.navigation.compose)
+            implementation(libs.lifecycle.viewmodel.compose)
+            implementation(libs.lifecycle.runtime.compose)
+
+            implementation(libs.sqldelight.runtime)
+            implementation(libs.sqldelight.coroutines)
+
+            implementation(libs.ktor.client.core)
+            implementation(libs.ktor.client.content.negotiation)
+            implementation(libs.ktor.serialization.kotlinx.json)
+
+            api(libs.koin.core)
+            implementation(libs.koin.compose)
+            implementation(libs.koin.compose.viewmodel)
+
+            implementation(libs.coil.compose)
+            implementation(libs.coil.network.ktor3)
+
+            implementation(libs.kotlinx.coroutines.core)
+            implementation(libs.kotlinx.serialization.json)
+            implementation(libs.kotlinx.datetime)
+        }
+        commonTest.dependencies {
+            implementation(libs.kotlin.test)
+        }
+        androidMain.dependencies {
+            implementation(libs.sqldelight.android.driver)
+            implementation(libs.ktor.client.okhttp)
+            implementation(libs.kotlinx.coroutines.android)
+            implementation(libs.koin.android)
+        }
+        iosMain.dependencies {
+            implementation(libs.sqldelight.native.driver)
+            implementation(libs.ktor.client.darwin)
+        }
+        wasmJsMain.dependencies {
+            implementation(libs.sqldelight.web.worker.driver)
+            implementation(libs.ktor.client.js)
+            // SQLite compiled to WASM, persisted in OPFS (see sqlite-worker/).
+            implementation(npm("@sqlite.org/sqlite-wasm", libs.versions.sqlite.wasm.get()))
+            implementation(npm("shelfie-sqlite-worker", project.file("sqlite-worker")))
+        }
+    }
+}
+
+sqldelight {
+    databases {
+        create("ShelfieDatabase") {
+            packageName.set("app.shelfie.db")
+            // The web driver is asynchronous, so generate suspend-friendly APIs everywhere.
+            generateAsync.set(true)
+            schemaOutputDirectory.set(file("src/commonMain/sqldelight/databases"))
+            verifyMigrations.set(false)
+        }
+    }
+}
+
+// Expose the app name to common code as a constant so it lives in exactly one place.
+val generateAppConfig = tasks.register("generateAppConfig") {
+    val outDir = layout.buildDirectory.dir("generated/appconfig/commonMain/kotlin")
+    val name = appName
+    val id = appId
+    inputs.property("name", name)
+    inputs.property("id", id)
+    outputs.dir(outDir)
+    doLast {
+        val file = outDir.get().file("app/shelfie/config/AppConfig.kt").asFile
+        file.parentFile.mkdirs()
+        file.writeText(
+            """
+            |package app.shelfie.config
+            |
+            |/** Generated from gradle.properties (`app.name`, `app.id`). Do not edit. */
+            |object AppConfig {
+            |    const val APP_NAME: String = "$name"
+            |    const val APP_ID: String = "$id"
+            |}
+            |""".trimMargin()
+        )
+    }
+}
+kotlin.sourceSets.commonMain {
+    kotlin.srcDir(generateAppConfig)
+}

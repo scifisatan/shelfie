@@ -1,0 +1,31 @@
+# OS / editors
+.DS_Store
+*.iml
+.idea/
+.vscode/
+.fleet/
+.kotlin/
+
+# Gradle / Kotlin / Android
+.gradle/
+build/
+local.properties
+captures/
+*.apk
+*.aab
+!app/gradle/wrapper/gradle-wrapper.jar
+app/.kotlin/
+
+# iOS (future)
+xcuserdata/
+DerivedData/
+
+# Node / Cloudflare
+node_modules/
+.wrangler/
+.dev.vars*
+backend/dist/
+
+# Secrets
+.env
+.env.*

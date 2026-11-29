@@ -1,0 +1,26 @@
+# Rename the app here (`name`, `APP_NAME`) and in app/gradle.properties (`app.name`).
+name = "shelfie"
+main = "src/index.ts"
+compatibility_date = "2026-11-20"
+compatibility_flags = ["nodejs_compat"]
+
+# Free-plan features only: Workers, static assets, D1. (No R2 / KV / Queues / paid Durable Objects.)
+
+[vars]
+APP_NAME = "Shelfie"
+
+# The Compose Multiplatform wasm web app, built with:
+#   cd ../app && ./gradlew :webApp:wasmJsBrowserDistribution
+# API routes run in the Worker first; everything else is served from the bundle (SPA fallback).
+[assets]
+directory = "../app/webApp/build/dist/wasmJs/productionExecutable"
+binding = "ASSETS"
+not_found_handling = "single-page-application"
+run_worker_first = ["/v1/*", "/health"]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "shelfie"
+# Placeholder: replace with the real id from `wrangler d1 create shelfie` when deploying.
+database_id = "00000000-0000-0000-0000-000000000000"
+migrations_dir = "migrations"
