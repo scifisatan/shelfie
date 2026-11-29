@@ -92,7 +92,12 @@ class ListViewModel(
 
     fun clearFilters() = filter.update { ItemFilter() }
 
-    fun addItem(draft: ItemDraft) = launch { if (draft.title.isNotBlank()) itemRepository.addItem(listId, draft) }
+    /** Manual add. Unless [force], an existing match in this list is reported through [onDuplicate] instead. */
+    fun addItem(draft: ItemDraft, force: Boolean = false, onDuplicate: (Item) -> Unit = {}) = launch {
+        if (draft.title.isBlank()) return@launch
+        if (!force) itemRepository.findDuplicate(listId, draft)?.let { onDuplicate(it); return@launch }
+        itemRepository.addItem(listId, draft)
+    }
     fun setStatus(itemId: String, status: ItemStatus) = launch { itemRepository.setStatus(itemId, status) }
     fun reorder(orderedIds: List<String>) = launch { itemRepository.reorderItems(listId, orderedIds) }
 

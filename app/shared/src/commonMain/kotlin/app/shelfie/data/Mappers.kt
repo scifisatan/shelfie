@@ -13,6 +13,8 @@ import app.shelfie.model.Category
 import app.shelfie.model.Folder
 import app.shelfie.model.Item
 import app.shelfie.model.ItemStatus
+import app.shelfie.model.ItemMetadata
+import app.shelfie.data.remote.providerJson
 import app.shelfie.model.ItemWithList
 import app.shelfie.model.ListType
 import app.shelfie.model.LogEntry
@@ -65,12 +67,21 @@ internal fun ItemRow.toModel() = Item(
     year = year?.toInt(), imageUrl = image_url, link = link, externalId = external_id, source = source,
     status = ItemStatus.fromKey(status), rating = rating, notes = notes, pinned = pinned, position = position,
     completedAt = completed_at, lastInteractionAt = last_interaction_at, createdAt = created_at, updatedAt = updated_at,
+    description = description, metadata = metadata?.let(::decodeMetadata), detailsFetchedAt = details_fetched_at,
 )
+
+internal fun encodeMetadata(metadata: ItemMetadata): String =
+    providerJson.encodeToString(ItemMetadata.serializer(), metadata)
+
+/** Unknown or malformed JSON (e.g. from a newer app version) degrades to no metadata rather than a crash. */
+internal fun decodeMetadata(json: String): ItemMetadata? =
+    runCatching { providerJson.decodeFromString(ItemMetadata.serializer(), json) }.getOrNull()
 
 internal fun Search.toModel() = ItemWithList(
     ItemRow(
         id, list_id, category, title, subtitle, year, image_url, link, external_id, source, status, rating, notes,
         pinned, position, completed_at, last_interaction_at, created_at, updated_at, deleted, dirty,
+        description, metadata, details_fetched_at,
     ).toModel(),
     list_name,
 )
@@ -79,6 +90,7 @@ internal fun SelectItemsForTag.toModel() = ItemWithList(
     ItemRow(
         id, list_id, category, title, subtitle, year, image_url, link, external_id, source, status, rating, notes,
         pinned, position, completed_at, last_interaction_at, created_at, updated_at, deleted, dirty,
+        description, metadata, details_fetched_at,
     ).toModel(),
     list_name,
 )

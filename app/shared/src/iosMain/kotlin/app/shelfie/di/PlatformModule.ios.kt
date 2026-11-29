@@ -11,4 +11,5 @@ import org.koin.dsl.module
 actual val platformModule: Module = module {
     single<DriverFactory> { DriverFactory { NativeSqliteDriver(ShelfieDatabase.Schema.synchronous(), "shelfie.db") } }
     single { ApiConfig(baseUrl = "http://localhost:8787") }
+    single { HttpPlatform() }
 }

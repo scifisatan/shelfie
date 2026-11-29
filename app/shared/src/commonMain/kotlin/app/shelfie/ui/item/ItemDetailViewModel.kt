@@ -10,6 +10,9 @@ import app.shelfie.model.ItemDraft
 import app.shelfie.model.ItemStatus
 import app.shelfie.model.ShelfList
 import app.shelfie.model.Tag
+import app.shelfie.data.MetadataService
+import app.shelfie.model.Season
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -22,6 +25,12 @@ data class ItemDetailUiState(
     val list: ShelfList? = null,
     val itemTags: List<Tag> = emptyList(),
     val allTags: List<Tag> = emptyList(),
+    val seasons: List<Season> = emptyList(),
+    val canRefresh: Boolean = false,
+    val refreshing: Boolean = false,
+    /** Name of the provider the item came from, for "Open on ..." and attribution. */
+    val providerName: String? = null,
+    val refreshError: String? = null,
 )
 
 class ItemDetailViewModel(
@@ -29,9 +38,12 @@ class ItemDetailViewModel(
     private val itemRepository: ItemRepository,
     private val tagRepository: TagRepository,
     listRepository: ListRepository,
+    private val metadata: MetadataService,
 ) : ViewModel() {
 
-    val state: StateFlow<ItemDetailUiState> = combine(
+    private val refreshError = MutableStateFlow<String?>(null)
+
+    private val base = combine(
         itemRepository.observeItem(itemId),
         listRepository.observeLists(),
         tagRepository.observeTagsForItem(itemId),
@@ -43,8 +55,26 @@ class ItemDetailViewModel(
             list = item?.let { i -> lists.firstOrNull { it.id == i.listId } },
             itemTags = itemTags,
             allTags = allTags,
+            canRefresh = item != null && metadata.canRefresh(item),
+            providerName = item?.source?.let { metadata.providerName(it) },
         )
+    }
+
+    val state: StateFlow<ItemDetailUiState> = combine(
+        base,
+        itemRepository.observeSeasons(itemId),
+        metadata.refreshing,
+        refreshError,
+    ) { s, seasons, refreshing, error ->
+        s.copy(seasons = seasons, refreshing = itemId in refreshing, refreshError = error)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ItemDetailUiState())
+
+    fun refreshDetails() = launch {
+        val item = state.value.item ?: return@launch
+        refreshError.value = null
+        runCatching { metadata.refresh(item) }
+            .onFailure { refreshError.value = "Couldn\u2019t refresh: ${it.message?.take(120) ?: "network error"}" }
+    }
 
     fun setStatus(status: ItemStatus) = launch { itemRepository.setStatus(itemId, status) }
     fun setRating(rating: Double?) = launch { itemRepository.setRating(itemId, rating) }

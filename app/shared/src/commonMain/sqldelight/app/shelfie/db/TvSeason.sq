@@ -1,0 +1,76 @@
+-- TV structure from the provider (TMDB or TVmaze). Rows are upserted on refresh so episode ids
+-- (and the `watched` flag, used from M3) stay stable; episodes the provider dropped become tombstones.
+CREATE TABLE tv_season (
+    id TEXT NOT NULL PRIMARY KEY,
+    item_id TEXT NOT NULL REFERENCES item(id),
+    season_number INTEGER NOT NULL,
+    name TEXT,
+    episode_count INTEGER,
+    air_date TEXT,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL,
+    deleted INTEGER AS kotlin.Boolean NOT NULL DEFAULT 0,
+    dirty INTEGER AS kotlin.Boolean NOT NULL DEFAULT 1
+);
+
+CREATE UNIQUE INDEX tv_season_item_number ON tv_season(item_id, season_number);
+
+CREATE TABLE tv_episode (
+    id TEXT NOT NULL PRIMARY KEY,
+    item_id TEXT NOT NULL REFERENCES item(id),
+    season_number INTEGER NOT NULL,
+    episode_number INTEGER NOT NULL,
+    title TEXT,
+    air_date TEXT,
+    runtime INTEGER,
+    watched INTEGER AS kotlin.Boolean NOT NULL DEFAULT 0,
+    watched_at INTEGER,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL,
+    deleted INTEGER AS kotlin.Boolean NOT NULL DEFAULT 0,
+    dirty INTEGER AS kotlin.Boolean NOT NULL DEFAULT 1
+);
+
+CREATE UNIQUE INDEX tv_episode_item_number ON tv_episode(item_id, season_number, episode_number);
+
+selectSeasons:
+SELECT * FROM tv_season WHERE item_id = ? AND deleted = 0 ORDER BY season_number;
+
+selectAllSeasons:
+SELECT * FROM tv_season WHERE item_id = ?;
+
+selectEpisodes:
+SELECT * FROM tv_episode WHERE item_id = ? AND deleted = 0 ORDER BY season_number, episode_number;
+
+selectAllEpisodes:
+SELECT * FROM tv_episode WHERE item_id = ?;
+
+insertSeason:
+INSERT INTO tv_season(id, item_id, season_number, name, episode_count, air_date, created_at, updated_at, deleted, dirty)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, 1);
+
+updateSeason:
+UPDATE tv_season SET name = :name, episode_count = :episodeCount, air_date = :airDate,
+    deleted = 0, updated_at = :updatedAt, dirty = 1
+WHERE id = :id;
+
+softDeleteSeason:
+UPDATE tv_season SET deleted = 1, updated_at = :updatedAt, dirty = 1 WHERE id = :id;
+
+insertEpisode:
+INSERT INTO tv_episode(id, item_id, season_number, episode_number, title, air_date, runtime, watched, watched_at, created_at, updated_at, deleted, dirty)
+VALUES (?, ?, ?, ?, ?, ?, ?, 0, NULL, ?, ?, 0, 1);
+
+updateEpisode:
+UPDATE tv_episode SET title = :title, air_date = :airDate, runtime = :runtime,
+    deleted = 0, updated_at = :updatedAt, dirty = 1
+WHERE id = :id;
+
+softDeleteEpisode:
+UPDATE tv_episode SET deleted = 1, updated_at = :updatedAt, dirty = 1 WHERE id = :id;
+
+softDeleteSeasonsForItem:
+UPDATE tv_season SET deleted = 1, updated_at = :updatedAt, dirty = 1 WHERE item_id = :itemId AND deleted = 0;
+
+softDeleteEpisodesForItem:
+UPDATE tv_episode SET deleted = 1, updated_at = :updatedAt, dirty = 1 WHERE item_id = :itemId AND deleted = 0;

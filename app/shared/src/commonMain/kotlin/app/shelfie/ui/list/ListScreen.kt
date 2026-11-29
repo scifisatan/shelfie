@@ -96,6 +96,7 @@ import app.shelfie.ui.home.move
 import app.shelfie.ui.home.rememberExpandedSheetState
 import app.shelfie.ui.item.ItemDetailPane
 import app.shelfie.ui.item.ItemEditorSheet
+import app.shelfie.ui.add.AddFromSearchSheet
 import kotlinx.coroutines.launch
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
@@ -148,6 +149,8 @@ fun ListScreen(listId: String, onBack: () -> Unit) {
 
 private sealed interface ListDialog {
     data object AddItem : ListDialog
+    data class AddManually(val title: String, val category: Category) : ListDialog
+    data class Duplicate(val draft: ItemDraft, val existing: Item) : ListDialog
     data object Filters : ListDialog
     data object Rename : ListDialog
     data object Delete : ListDialog
@@ -273,15 +276,30 @@ private fun ItemsPane(
         }
     }
 
-    when (dialog) {
+    when (val d = dialog) {
         null -> Unit
-        ListDialog.AddItem -> ItemEditorSheet(
+        ListDialog.AddItem -> AddFromSearchSheet(
+            listId = listId,
+            onDismiss = { dialog = null },
+            onAddManually = { title, category -> dialog = ListDialog.AddManually(title, category) },
+            onOpenItem = { id -> dialog = null; onOpenItem(id) },
+        )
+        is ListDialog.AddManually -> ItemEditorSheet(
             title = "Add item",
-            initial = ItemDraft(title = "", category = listCategory ?: Category.MOVIES),
+            initial = ItemDraft(title = d.title, category = listCategory ?: d.category),
             categoryChoice = list?.type is ListType.Mixed,
             confirmLabel = "Add",
             onDismiss = { dialog = null },
-        ) { viewModel.addItem(it); dialog = null }
+        ) { draft ->
+            dialog = null
+            viewModel.addItem(draft) { existing -> dialog = ListDialog.Duplicate(draft, existing) }
+        }
+        is ListDialog.Duplicate -> ConfirmDialog(
+            "Already in this list",
+            "\u201c${d.existing.title}\u201d is already here. Add another copy anyway?",
+            "Add anyway",
+            onDismiss = { dialog = null },
+        ) { viewModel.addItem(d.draft, force = true); dialog = null }
         ListDialog.Filters -> FilterSheet(state, listCategory, viewModel, onDismiss = { dialog = null })
         ListDialog.Rename -> TextInputDialog(
             "Rename list", "Name", "Save", initial = list?.name.orEmpty(), onDismiss = { dialog = null },

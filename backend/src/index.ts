@@ -1,10 +1,11 @@
 import { Hono } from "hono";
 import { cors } from "hono/cors";
 import { z } from "zod";
+import { proxyProvider } from "./proxy";
 
 /**
- * Providers whose APIs need a secret. Search itself runs on the device; the Worker only mints
- * short-lived tokens for these (and, later, a web-only CORS pass-through).
+ * Providers whose APIs need a secret. Search itself runs on the device; the Worker would mint
+ * short-lived tokens for these. None are brokered yet (BoardGameGeek's XML API now requires one).
  */
 export const BROKERED_PROVIDERS = ["tmdb", "igdb", "spotify", "bgg"] as const;
 
@@ -38,6 +39,9 @@ app.get("/v1/tokens/:provider", (c) => {
     501,
   );
 });
+
+// Web-only CORS pass-through for allowlisted providers (see src/proxy.ts).
+app.all("/v1/proxy/:provider/*", proxyProvider);
 
 app.notFound((c) => c.json({ error: "not_found" }, 404));
 

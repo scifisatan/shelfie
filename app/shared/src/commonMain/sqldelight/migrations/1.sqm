@@ -1,0 +1,37 @@
+-- Schema 1 -> 2 (M2): provider details on items, TV seasons and episodes.
+ALTER TABLE item ADD COLUMN description TEXT;
+ALTER TABLE item ADD COLUMN metadata TEXT;
+ALTER TABLE item ADD COLUMN details_fetched_at INTEGER;
+
+CREATE TABLE tv_season (
+    id TEXT NOT NULL PRIMARY KEY,
+    item_id TEXT NOT NULL REFERENCES item(id),
+    season_number INTEGER NOT NULL,
+    name TEXT,
+    episode_count INTEGER,
+    air_date TEXT,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL,
+    deleted INTEGER AS kotlin.Boolean NOT NULL DEFAULT 0,
+    dirty INTEGER AS kotlin.Boolean NOT NULL DEFAULT 1
+);
+
+CREATE UNIQUE INDEX tv_season_item_number ON tv_season(item_id, season_number);
+
+CREATE TABLE tv_episode (
+    id TEXT NOT NULL PRIMARY KEY,
+    item_id TEXT NOT NULL REFERENCES item(id),
+    season_number INTEGER NOT NULL,
+    episode_number INTEGER NOT NULL,
+    title TEXT,
+    air_date TEXT,
+    runtime INTEGER,
+    watched INTEGER AS kotlin.Boolean NOT NULL DEFAULT 0,
+    watched_at INTEGER,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL,
+    deleted INTEGER AS kotlin.Boolean NOT NULL DEFAULT 0,
+    dirty INTEGER AS kotlin.Boolean NOT NULL DEFAULT 1
+);
+
+CREATE UNIQUE INDEX tv_episode_item_number ON tv_episode(item_id, season_number, episode_number);

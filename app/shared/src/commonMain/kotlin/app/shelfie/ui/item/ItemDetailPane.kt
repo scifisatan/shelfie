@@ -117,28 +117,15 @@ fun ItemDetailPane(
                     .padding(horizontal = 24.dp, vertical = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(20.dp),
             ) {
-                Row(verticalAlignment = Alignment.Top) {
-                    ItemArtwork(item.imageUrl, item.category, size = 96.dp)
-                    Column(Modifier.padding(start = 16.dp)) {
-                        Text(item.title, style = MaterialTheme.typography.headlineSmall)
-                        val meta = listOfNotNull(item.subtitle, item.year?.toString()).joinToString(" · ")
-                        if (meta.isNotEmpty()) {
-                            Text(meta, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                        Text(
-                            item.category.label,
-                            style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.padding(top = 4.dp),
-                        )
-                        item.link?.let { link ->
-                            val uriHandler = LocalUriHandler.current
-                            TextButton(onClick = { runCatching { uriHandler.openUri(link) } }) {
-                                Text(link, textDecoration = TextDecoration.Underline, maxLines = 1)
-                            }
-                        }
-                    }
-                }
+                HeroHeader(item, state.providerName)
+                ProviderActions(
+                    item = item,
+                    providerName = state.providerName,
+                    canRefresh = state.canRefresh,
+                    refreshing = state.refreshing,
+                    error = state.refreshError,
+                    onRefresh = viewModel::refreshDetails,
+                )
 
                 // Status: connected expressive toggle buttons with category-specific labels.
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -191,6 +178,10 @@ fun ItemDetailPane(
                 }
 
                 NotesField(item.id, item.notes.orEmpty(), viewModel::saveNotes)
+
+                item.description?.let { DescriptionBlock(it) }
+                MetadataCard(metadataRows(item, state.providerName))
+                SeasonsSection(state.seasons)
 
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Tags", style = MaterialTheme.typography.titleSmall)

@@ -38,6 +38,9 @@ data class Item(
     val lastInteractionAt: Long,
     val createdAt: Long,
     val updatedAt: Long,
+    val description: String? = null,
+    val metadata: ItemMetadata? = null,
+    val detailsFetchedAt: Long? = null,
 )
 
 /** An item shown outside its list (tag view, search), with the list it lives in. */
@@ -71,7 +74,7 @@ data class LogEntry(
     val itemImageUrl: String?,
 )
 
-/** Fields the user edits when adding an item by hand. */
+/** Fields for a new item: typed by hand, or filled from a provider result. */
 data class ItemDraft(
     val title: String,
     val category: Category,
@@ -81,6 +84,27 @@ data class ItemDraft(
     val link: String? = null,
     val externalId: String? = null,
     val source: String? = null,
+    val description: String? = null,
+    val metadata: ItemMetadata? = null,
+)
+
+/** A TV season stored locally with its episodes (episode watch toggles arrive in a later milestone). */
+data class Season(
+    val number: Int,
+    val name: String?,
+    val episodeCount: Int?,
+    val airDate: String?,
+    val episodes: List<Episode>,
+)
+
+data class Episode(
+    val id: String,
+    val season: Int,
+    val number: Int,
+    val title: String?,
+    val airDate: String?,
+    val runtimeMinutes: Int?,
+    val watched: Boolean,
 )
 
 enum class SortMode(val key: String, val label: String) {

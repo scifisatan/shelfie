@@ -24,7 +24,12 @@ CREATE TABLE item (
     created_at INTEGER NOT NULL,
     updated_at INTEGER NOT NULL,
     deleted INTEGER AS kotlin.Boolean NOT NULL DEFAULT 0,
-    dirty INTEGER AS kotlin.Boolean NOT NULL DEFAULT 1
+    dirty INTEGER AS kotlin.Boolean NOT NULL DEFAULT 1,
+    -- Added in schema 2 (migration 1.sqm): provider description, category-specific fields as JSON
+    -- (see model/Metadata.kt), and when details were last fetched from the provider.
+    description TEXT,
+    metadata TEXT,
+    details_fetched_at INTEGER
 );
 
 CREATE INDEX item_list ON item(list_id);
@@ -52,14 +57,29 @@ insert:
 INSERT INTO item(
     id, list_id, category, title, subtitle, year, image_url, link, external_id, source,
     status, rating, notes, pinned, position, completed_at, last_interaction_at,
-    created_at, updated_at, deleted, dirty
-) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 1);
+    created_at, updated_at, deleted, dirty, description, metadata, details_fetched_at
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 1, ?, ?, NULL);
 
 updateDetails:
 UPDATE item SET
     title = :title, subtitle = :subtitle, year = :year, image_url = :imageUrl, link = :link,
     category = :category, last_interaction_at = :updatedAt, updated_at = :updatedAt, dirty = 1
 WHERE id = :id;
+
+-- Provider refresh: overwrites provider fields but keeps the user's own (status, rating, notes...).
+setProviderDetails:
+UPDATE item SET
+    title = :title, subtitle = :subtitle, year = :year, image_url = :imageUrl, link = :link,
+    description = :description, metadata = :metadata, details_fetched_at = :fetchedAt,
+    updated_at = :fetchedAt, dirty = 1
+WHERE id = :id;
+
+-- Duplicate detection within one list.
+selectByExternal:
+SELECT * FROM item WHERE list_id = :listId AND source = :source AND external_id = :externalId AND deleted = 0;
+
+selectByTitle:
+SELECT * FROM item WHERE list_id = :listId AND category = :category AND lower(trim(title)) = lower(trim(:title)) AND deleted = 0;
 
 setStatus:
 UPDATE item SET

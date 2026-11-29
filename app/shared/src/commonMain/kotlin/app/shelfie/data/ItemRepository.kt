@@ -12,7 +12,12 @@ import app.shelfie.model.LogKind
 import app.shelfie.util.WallClock
 import app.shelfie.util.newId
 import app.shelfie.util.normalizeRating
+import app.shelfie.data.remote.ProviderResult
+import app.shelfie.model.Episode
+import app.shelfie.model.Season
+import app.shelfie.model.SeasonInfo
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 
@@ -63,8 +68,99 @@ class ItemRepository(
             last_interaction_at = now,
             created_at = now,
             updated_at = now,
+            description = draft.description.clean(),
+            metadata = draft.metadata?.let(::encodeMetadata),
         )
         return id
+    }
+
+    /**
+     * An item already in [listId] that [draft] would duplicate: same provider id, or (for manual items,
+     * or when the provider id differs but the title matches) same category, title and year.
+     */
+    suspend fun findDuplicate(listId: String, draft: ItemDraft): Item? {
+        val q = databases.get().itemQueries
+        if (draft.source != null && draft.externalId != null) {
+            q.selectByExternal(listId, draft.source, draft.externalId).awaitAsList().firstOrNull()?.let { return it.toModel() }
+        }
+        return q.selectByTitle(listId, draft.category.key, draft.title).awaitAsList()
+            .map { it.toModel() }
+            .firstOrNull { draft.year == null || it.year == null || it.year == draft.year }
+    }
+
+    fun observeSeasons(itemId: String): Flow<List<Season>> {
+        val seasons = databases.observeList({ it.tvSeasonQueries.selectSeasons(itemId) }) { it }
+        val episodes = databases.observeList({ it.tvSeasonQueries.selectEpisodes(itemId) }) {
+            Episode(it.id, it.season_number.toInt(), it.episode_number.toInt(), it.title, it.air_date, it.runtime?.toInt(), it.watched)
+        }
+        return combine(seasons, episodes) { s, e ->
+            val bySeason = e.groupBy { it.season }
+            s.map { row ->
+                Season(row.season_number.toInt(), row.name, row.episode_count?.toInt(), row.air_date, bySeason[row.season_number.toInt()].orEmpty())
+            }
+        }
+    }
+
+    /**
+     * Stores a provider refresh: provider-owned fields are overwritten (metadata is merged so details never
+     * lose what search knew), the user's own fields (status, rating, notes, tags, pin) are untouched, and
+     * TV seasons/episodes are upserted by number so their ids and watched flags survive.
+     */
+    suspend fun applyProviderDetails(id: String, result: ProviderResult) {
+        val db = databases.get()
+        val now = clock.nowMillis()
+        db.transaction {
+            val row = db.itemQueries.selectById(id).awaitAsOneOrNull() ?: return@transaction
+            if (row.deleted) return@transaction
+            val merged = result.metadata.mergedOver(row.metadata?.let(::decodeMetadata))
+            db.itemQueries.setProviderDetails(
+                title = result.title.trim().ifEmpty { row.title },
+                subtitle = result.creator.clean() ?: row.subtitle,
+                year = result.year?.toLong() ?: row.year,
+                imageUrl = result.imageUrl.clean() ?: row.image_url,
+                link = result.link.clean() ?: row.link,
+                description = result.description.clean() ?: row.description,
+                metadata = encodeMetadata(merged),
+                fetchedAt = now,
+                id = id,
+            )
+            if (result.seasons.isNotEmpty()) db.upsertSeasons(id, result.seasons, now)
+        }
+    }
+
+    private suspend fun ShelfieDatabase.upsertSeasons(itemId: String, seasons: List<SeasonInfo>, now: Long) {
+        val q = tvSeasonQueries
+        val existingSeasons = q.selectAllSeasons(itemId).awaitAsList().associateBy { it.season_number.toInt() }
+        val existingEpisodes = q.selectAllEpisodes(itemId).awaitAsList()
+            .associateBy { it.season_number.toInt() to it.episode_number.toInt() }
+        val seenSeasons = mutableSetOf<Int>()
+        val seenEpisodes = mutableSetOf<Pair<Int, Int>>()
+        for (season in seasons) {
+            if (!seenSeasons.add(season.number)) continue
+            val old = existingSeasons[season.number]
+            if (old == null) {
+                q.insertSeason(newId(), itemId, season.number.toLong(), season.name, season.episodeCount?.toLong(), season.airDate, now, now)
+            } else if (old.deleted || old.name != season.name || old.episode_count?.toInt() != season.episodeCount || old.air_date != season.airDate) {
+                q.updateSeason(season.name, season.episodeCount?.toLong(), season.airDate, now, old.id)
+            }
+            for (ep in season.episodes) {
+                val key = ep.season to ep.number
+                if (!seenEpisodes.add(key)) continue
+                val oldEp = existingEpisodes[key]
+                if (oldEp == null) {
+                    q.insertEpisode(newId(), itemId, ep.season.toLong(), ep.number.toLong(), ep.title, ep.airDate, ep.runtimeMinutes?.toLong(), now, now)
+                } else if (oldEp.deleted || oldEp.title != ep.title || oldEp.air_date != ep.airDate || oldEp.runtime?.toInt() != ep.runtimeMinutes) {
+                    q.updateEpisode(ep.title, ep.airDate, ep.runtimeMinutes?.toLong(), now, oldEp.id)
+                }
+            }
+        }
+        existingSeasons.values.filter { !it.deleted && it.season_number.toInt() !in seenSeasons }
+            .forEach { q.softDeleteSeason(now, it.id) }
+        // Only prune episodes of seasons we actually received episode lists for.
+        val seasonsWithEpisodes = seasons.filter { it.episodes.isNotEmpty() }.map { it.number }.toSet()
+        existingEpisodes.filter { (key, row) ->
+            !row.deleted && key !in seenEpisodes && (key.first in seasonsWithEpisodes || key.first !in seenSeasons)
+        }.forEach { (_, row) -> q.softDeleteEpisode(now, row.id) }
     }
 
     suspend fun updateDetails(id: String, draft: ItemDraft) {
@@ -138,6 +234,8 @@ class ItemRepository(
             for (id in ids) {
                 db.tagQueries.softDeleteLinksForItem(updatedAt = now, itemId = id)
                 db.logEntryQueries.softDeleteForItem(updatedAt = now, itemId = id)
+                db.tvSeasonQueries.softDeleteSeasonsForItem(updatedAt = now, itemId = id)
+                db.tvSeasonQueries.softDeleteEpisodesForItem(updatedAt = now, itemId = id)
                 db.itemQueries.softDelete(updatedAt = now, id = id)
             }
         }

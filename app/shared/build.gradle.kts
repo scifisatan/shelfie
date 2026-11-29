@@ -1,3 +1,4 @@
+import java.util.Properties
 import org.jetbrains.kotlin.gradle.ExperimentalWasmDsl
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
@@ -83,6 +84,7 @@ kotlin {
         commonTest.dependencies {
             implementation(libs.kotlin.test)
             implementation(libs.kotlinx.coroutines.test)
+            implementation(libs.ktor.client.mock)
         }
         getByName("androidHostTest").dependencies {
             implementation(libs.sqldelight.sqlite.driver)
@@ -119,6 +121,16 @@ sqldelight {
     }
 }
 
+// Optional provider keys (APP_KEY providers) from app/local.properties, which is git-ignored:
+//   tmdb.key=...   (TMDB v3 API key or v4 read access token)
+//   rawg.key=...
+// Missing keys generate empty strings and the matching adapter reports itself unavailable.
+// These keys are meant to ship in the client (rate-limited, non-secret); never put real secrets here.
+val localProperties = providers.fileContents(layout.settingsDirectory.file("local.properties")).asText
+    .map { text -> Properties().apply { load(text.reader()) } }
+fun providerKey(name: String): Provider<String> =
+    localProperties.map { it.getProperty(name).orEmpty().trim() }.orElse("")
+
 // Expose the app name to common code as a constant so it lives in exactly one place.
 val generateAppConfig = tasks.register("generateAppConfig") {
     val outDir = layout.buildDirectory.dir("generated/appconfig/commonMain/kotlin")
@@ -126,6 +138,10 @@ val generateAppConfig = tasks.register("generateAppConfig") {
     val id = appId
     inputs.property("name", name)
     inputs.property("id", id)
+    val tmdbKey = providerKey("tmdb.key")
+    val rawgKey = providerKey("rawg.key")
+    inputs.property("tmdbKey", tmdbKey)
+    inputs.property("rawgKey", rawgKey)
     outputs.dir(outDir)
     doLast {
         val file = outDir.get().file("app/shelfie/config/AppConfig.kt").asFile
@@ -138,6 +154,18 @@ val generateAppConfig = tasks.register("generateAppConfig") {
             |object AppConfig {
             |    const val APP_NAME: String = "$name"
             |    const val APP_ID: String = "$id"
+            |}
+            |""".trimMargin()
+        )
+        fun lit(value: String) = "\"" + value.replace("\\", "\\\\").replace("\"", "\\\"").replace("$", "\\$") + "\""
+        outDir.get().file("app/shelfie/config/ProviderKeys.kt").asFile.writeText(
+            """
+            |package app.shelfie.config
+            |
+            |/** Generated from app/local.properties (`tmdb.key`, `rawg.key`). Do not edit or commit. */
+            |internal object ProviderKeys {
+            |    val TMDB: String = ${lit(tmdbKey.get())}
+            |    val RAWG: String = ${lit(rawgKey.get())}
             |}
             |""".trimMargin()
         )
