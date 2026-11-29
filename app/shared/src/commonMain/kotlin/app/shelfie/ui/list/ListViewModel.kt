@@ -31,11 +31,13 @@ data class ListUiState(
     val tags: List<Tag> = emptyList(),
     val tagsByItem: Map<String, Set<String>> = emptyMap(),
     val selection: Set<String> = emptySet(),
+    /** Selection mode entered explicitly (menu) even before anything is checked. */
+    val selectionMode: Boolean = false,
     /** Other lists, as "Move to" targets. */
     val otherLists: List<ShelfList> = emptyList(),
 ) {
     val sort: SortMode get() = list?.sort ?: SortMode.MANUAL
-    val selecting: Boolean get() = selection.isNotEmpty()
+    val selecting: Boolean get() = selectionMode || selection.isNotEmpty()
     /** Drag reordering only makes sense on the full, manually sorted list. */
     val canReorder: Boolean get() = sort == SortMode.MANUAL && !filter.isActive && !selecting
 }
@@ -49,6 +51,7 @@ class ListViewModel(
 
     private val filter = MutableStateFlow(ItemFilter())
     private val selection = MutableStateFlow(emptySet<String>())
+    private val selectionMode = MutableStateFlow(false)
 
     private val data = combine(
         listRepository.observeLists(),
@@ -57,7 +60,7 @@ class ListViewModel(
         itemRepository.observeTagLinks(listId),
     ) { lists, items, tags, links -> Data(lists, items, tags, links) }
 
-    val state: StateFlow<ListUiState> = combine(data, filter, selection) { d, f, sel ->
+    val state: StateFlow<ListUiState> = combine(data, filter, selection, selectionMode) { d, f, sel, mode ->
         val list = d.lists.firstOrNull { it.id == listId }
         val sort = list?.sort ?: SortMode.MANUAL
         val itemIds = d.items.map { it.id }.toSet()
@@ -70,6 +73,7 @@ class ListViewModel(
             tags = d.tags,
             tagsByItem = d.links,
             selection = sel intersect itemIds,
+            selectionMode = mode,
             otherLists = d.lists.filter { it.id != listId },
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ListUiState())
@@ -95,7 +99,14 @@ class ListViewModel(
     // Multi-select
     fun toggleSelected(itemId: String) = selection.update { if (itemId in it) it - itemId else it + itemId }
     fun selectAll() = selection.update { state.value.items.map(Item::id).toSet() }
-    fun clearSelection() = selection.update { emptySet() }
+    fun startSelection() {
+        selectionMode.value = true
+    }
+
+    fun clearSelection() {
+        selection.value = emptySet()
+        selectionMode.value = false
+    }
 
     fun bulkSetStatus(status: ItemStatus) = bulk { itemRepository.setStatus(it, status) }
     fun bulkMove(targetListId: String) = bulk { itemRepository.moveItems(it, targetListId) }
@@ -104,7 +115,7 @@ class ListViewModel(
     private fun bulk(action: suspend (Set<String>) -> Unit) {
         val ids = selection.value
         if (ids.isEmpty()) return
-        selection.value = emptySet()
+        clearSelection()
         launch { action(ids) }
     }
 

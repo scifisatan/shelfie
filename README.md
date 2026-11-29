@@ -53,6 +53,14 @@ Worker and is stored in the Origin Private File System through the `opfs-sahpool
 COOP/COEP headers are needed. If OPFS is unavailable, it falls back to an in-memory DB.
 The dev server proxies `/v1/*` and `/health` to `wrangler dev` on port 8787.
 
+## Tests
+
+```bash
+cd app
+./gradlew :shared:testAndroidHostTest       # repository tests (commonTest) on the JVM, in-memory SQLite
+./gradlew :shared:iosSimulatorArm64Test     # the same tests on the iOS simulator (needs Xcode)
+```
+
 ## Backend (Cloudflare Worker, local only)
 
 ```bash
@@ -67,7 +75,10 @@ npm test                      # Vitest inside the Workers runtime (@cloudflare/v
 Routes:
 
 - `GET /health` returns `{ status, app, time }`
-- `GET /v1/search?category=books&q=dune` is a stub with Zod-validated params that returns `{ category, query, results: [] }`
+- `GET /v1/tokens/:provider` is a stub that returns 501 for now. Metadata search runs on the device:
+  provider adapters in shared code declare their auth type (`NONE`, `APP_KEY` or `BROKERED_TOKEN`), and
+  the Worker will only mint short-lived tokens for `BROKERED_TOKEN` providers (plus a web-only CORS
+  pass-through later). Images are always the provider's URLs and are never stored.
 - Everything else is served from the built web app (Workers static assets, SPA fallback). Build it
   first with `./gradlew :webApp:wasmJsBrowserDistribution` so `wrangler dev` serves the UI too.
 
@@ -77,7 +88,9 @@ Run `npm run cf-typegen` after editing `wrangler.toml` to regenerate `worker-con
 
 ## Data model (sync-ready)
 
-The tables are `folder`, `shelf_list`, `item`, `tag` and `item_tag`. Every row has these columns:
+The tables are `folder`, `shelf_list`, `item`, `tag`, `item_tag` and `log_entry` (logbook: one row per
+status or rating change). Every write bumps `updated_at` and sets `dirty = 1`, and deletes are tombstones.
+Every row has these columns:
 
 | column       | purpose                                         |
 |--------------|-------------------------------------------------|

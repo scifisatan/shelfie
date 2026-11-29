@@ -5,12 +5,12 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.navigation.NavDestination.Companion.hasRoute
-import androidx.navigation.NavDestination.Companion.hierarchy
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
-import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import app.shelfie.ui.home.HomeScreen
@@ -45,17 +45,17 @@ fun App() {
 
     ShelfieTheme {
         val navController = rememberNavController()
-        val backStackEntry by navController.currentBackStackEntryAsState()
-        val currentDestination = backStackEntry?.destination
+        // The tab stays selected while drilling into folders, lists, items and tags.
+        var currentTab by rememberSaveable { mutableStateOf(TopLevelDestination.LISTS) }
 
         // Navigation bar on compact widths, navigation rail on medium/expanded widths.
         NavigationSuiteScaffold(
             navigationSuiteItems = {
                 TopLevelDestination.entries.forEach { dest ->
-                    val selected = currentDestination?.hierarchy?.any { it.hasRoute(dest.route::class) } == true
                     item(
-                        selected = selected,
+                        selected = dest == currentTab,
                         onClick = {
+                            currentTab = dest
                             navController.navigate(dest.route) {
                                 popUpTo(navController.graph.findStartDestination().id) { saveState = true }
                                 launchSingleTop = true

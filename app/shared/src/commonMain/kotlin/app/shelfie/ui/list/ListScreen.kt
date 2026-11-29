@@ -201,7 +201,7 @@ private fun ItemsPane(
                         IconButton(onClick = { dialog = ListDialog.Filters }) {
                             Icon(Icons.Filled.FilterList, "Filter")
                         }
-                        ListOverflow(onRename = { dialog = ListDialog.Rename }, onDelete = { dialog = ListDialog.Delete })
+                        ListOverflow(onSelect = viewModel::startSelection, onRename = { dialog = ListDialog.Rename }, onDelete = { dialog = ListDialog.Delete })
                     },
                     scrollBehavior = scrollBehavior,
                 )
@@ -350,7 +350,7 @@ private fun ItemRow(
                     Icon(
                         Icons.Filled.PushPin, "Pinned",
                         tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(16.dp).padding(end = 4.dp),
+                        modifier = Modifier.padding(end = 4.dp).size(16.dp),
                     )
                 }
                 Text(item.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -406,11 +406,12 @@ private fun SortMenu(current: SortMode, onSort: (SortMode) -> Unit) {
 }
 
 @Composable
-private fun ListOverflow(onRename: () -> Unit, onDelete: () -> Unit) {
+private fun ListOverflow(onSelect: () -> Unit, onRename: () -> Unit, onDelete: () -> Unit) {
     var open by remember { mutableStateOf(false) }
     Box {
         IconButton(onClick = { open = true }) { Icon(Icons.Filled.MoreVert, "More") }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            DropdownMenuItem(text = { Text("Select items") }, onClick = { open = false; onSelect() })
             DropdownMenuItem(text = { Text("Rename list") }, onClick = { open = false; onRename() })
             DropdownMenuItem(text = { Text("Delete list") }, onClick = { open = false; onDelete() })
         }
