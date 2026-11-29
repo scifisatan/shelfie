@@ -16,4 +16,5 @@ actual val platformModule: Module = module {
     // 10.0.2.2 is the host machine from the Android emulator (`wrangler dev` listens on 8787).
     single { apiConfig("http://10.0.2.2:8787") }
     single { HttpPlatform() }
+    single<app.shelfie.data.account.TokenStore> { app.shelfie.data.account.KeystoreTokenStore(androidContext()) }
 }

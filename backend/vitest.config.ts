@@ -10,7 +10,12 @@ export default defineConfig({
     cloudflareTest({
       wrangler: { configPath: "./wrangler.toml" },
       miniflare: {
-        bindings: { TEST_MIGRATIONS: migrations, TMDB_KEY: "test-tmdb-key", RAWG_KEY: "test-rawg-key" },
+        bindings: {
+          TEST_MIGRATIONS: migrations, TMDB_KEY: "test-tmdb-key", RAWG_KEY: "test-rawg-key",
+          // Never the real values from .dev.vars. ENVIRONMENT is not "dev", so the fake sign-in is off by default.
+          GOOGLE_WEB_CLIENT_ID: "test-web-client.apps.googleusercontent.com", GOOGLE_WEB_CLIENT_SECRET: "test-client-secret",
+          AUTH_SECRET: "test-auth-secret", ENVIRONMENT: "test",
+        },
       },
     }),
   ],

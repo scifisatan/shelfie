@@ -12,6 +12,8 @@ navigation = "2.10.0"
 lifecycle = "2.11.0"
 navigationevent = "1.1.0"
 activity-compose = "1.13.0"
+credentials = "1.6.0"
+googleid = "1.2.1"
 sqldelight = "2.4.1"
 ktor = "3.6.2"
 koin = "4.2.2"
@@ -26,6 +28,9 @@ android-minSdk = "26"
 sqlite-wasm = "3.54.1-build1"
 
 [libraries]
+androidx-credentials = { module = "androidx.credentials:credentials", version.ref = "credentials" }
+androidx-credentials-play-services = { module = "androidx.credentials:credentials-play-services-auth", version.ref = "credentials" }
+googleid = { module = "com.google.android.libraries.identity.googleid:googleid", version.ref = "googleid" }
 compose-runtime = { module = "org.jetbrains.compose.runtime:runtime", version.ref = "compose-multiplatform" }
 compose-foundation = { module = "org.jetbrains.compose.foundation:foundation", version.ref = "compose-multiplatform" }
 compose-ui = { module = "org.jetbrains.compose.ui:ui", version.ref = "compose-multiplatform" }

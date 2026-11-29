@@ -13,6 +13,11 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import app.shelfie.data.account.AccountRepository
+import app.shelfie.ui.account.AccountScreen
+import app.shelfie.ui.navigation.AccountRoute
+import org.koin.compose.koinInject
 import app.shelfie.ui.home.HomeScreen
 import app.shelfie.ui.item.ItemDetailPane
 import app.shelfie.ui.list.ListScreen
@@ -41,6 +46,13 @@ fun App() {
         ImageLoader.Builder(context)
             .components { add(KtorNetworkFetcherFactory()) }
             .build()
+    }
+
+    val account = koinInject<AccountRepository>()
+    // App start and every return to the foreground: check the session and sync.
+    LifecycleResumeEffect(Unit) {
+        account.refresh()
+        onPauseOrDispose { }
     }
 
     ShelfieTheme {
@@ -107,6 +119,7 @@ fun App() {
                     )
                 }
                 composable<TimelineRoute> { TimelineScreen(onOpenItem = openItem) }
+                composable<AccountRoute> { AccountScreen() }
             }
         }
     }

@@ -1,0 +1,148 @@
+-- Sync (schema 4). Every synced row (folder, shelf_list, item, tag, item_tag) has an `hlc`: a hybrid
+-- logical clock "<millis:15>-<counter:5>-<node:8>" that sorts as text. These triggers stamp it on every
+-- local edit (any write that leaves dirty = 1 and does not set hlc itself), so repositories don't deal
+-- with it. Remote rows are written with dirty = 0, which skips the triggers; the sync engine then moves
+-- the clock past the remote value. While sync_meta has "hlc_paused" (marking everything for upload
+-- after sign-in) rows keep their clock. The newest hlc wins on both the client and the server.
+
+CREATE TABLE hlc_clock (
+    id INTEGER NOT NULL PRIMARY KEY CHECK (id = 1),
+    millis INTEGER NOT NULL,
+    counter INTEGER NOT NULL,
+    -- Random per device (database), so two devices never produce the same clock value.
+    node TEXT NOT NULL
+);
+
+-- Sync bookkeeping: pull cursor, signed-in account, last sync time.
+CREATE TABLE sync_meta (
+    key TEXT NOT NULL PRIMARY KEY,
+    value TEXT NOT NULL
+);
+
+INSERT INTO hlc_clock (id, millis, counter, node) VALUES (1, 0, 0, lower(hex(randomblob(4))));
+
+CREATE TRIGGER folder_hlc_insert AFTER INSERT ON folder
+WHEN new.dirty = 1 AND NOT EXISTS (SELECT 1 FROM sync_meta WHERE key = 'hlc_paused')
+BEGIN
+    UPDATE hlc_clock SET
+        counter = CASE WHEN new.updated_at > millis THEN 0 WHEN counter >= 99999 THEN 0 ELSE counter + 1 END,
+        millis = CASE WHEN new.updated_at > millis THEN new.updated_at WHEN counter >= 99999 THEN millis + 1 ELSE millis END
+    WHERE id = 1;
+    UPDATE folder SET hlc = (SELECT printf('%015d-%05d-%s', millis, counter, node) FROM hlc_clock WHERE id = 1) WHERE id = new.id;
+END;
+
+CREATE TRIGGER folder_hlc_update AFTER UPDATE ON folder
+WHEN new.dirty = 1 AND new.hlc IS old.hlc AND NOT EXISTS (SELECT 1 FROM sync_meta WHERE key = 'hlc_paused')
+BEGIN
+    UPDATE hlc_clock SET
+        counter = CASE WHEN new.updated_at > millis THEN 0 WHEN counter >= 99999 THEN 0 ELSE counter + 1 END,
+        millis = CASE WHEN new.updated_at > millis THEN new.updated_at WHEN counter >= 99999 THEN millis + 1 ELSE millis END
+    WHERE id = 1;
+    UPDATE folder SET hlc = (SELECT printf('%015d-%05d-%s', millis, counter, node) FROM hlc_clock WHERE id = 1) WHERE id = new.id;
+END;
+
+CREATE TRIGGER shelf_list_hlc_insert AFTER INSERT ON shelf_list
+WHEN new.dirty = 1 AND NOT EXISTS (SELECT 1 FROM sync_meta WHERE key = 'hlc_paused')
+BEGIN
+    UPDATE hlc_clock SET
+        counter = CASE WHEN new.updated_at > millis THEN 0 WHEN counter >= 99999 THEN 0 ELSE counter + 1 END,
+        millis = CASE WHEN new.updated_at > millis THEN new.updated_at WHEN counter >= 99999 THEN millis + 1 ELSE millis END
+    WHERE id = 1;
+    UPDATE shelf_list SET hlc = (SELECT printf('%015d-%05d-%s', millis, counter, node) FROM hlc_clock WHERE id = 1) WHERE id = new.id;
+END;
+
+CREATE TRIGGER shelf_list_hlc_update AFTER UPDATE ON shelf_list
+WHEN new.dirty = 1 AND new.hlc IS old.hlc AND NOT EXISTS (SELECT 1 FROM sync_meta WHERE key = 'hlc_paused')
+BEGIN
+    UPDATE hlc_clock SET
+        counter = CASE WHEN new.updated_at > millis THEN 0 WHEN counter >= 99999 THEN 0 ELSE counter + 1 END,
+        millis = CASE WHEN new.updated_at > millis THEN new.updated_at WHEN counter >= 99999 THEN millis + 1 ELSE millis END
+    WHERE id = 1;
+    UPDATE shelf_list SET hlc = (SELECT printf('%015d-%05d-%s', millis, counter, node) FROM hlc_clock WHERE id = 1) WHERE id = new.id;
+END;
+
+CREATE TRIGGER item_hlc_insert AFTER INSERT ON item
+WHEN new.dirty = 1 AND NOT EXISTS (SELECT 1 FROM sync_meta WHERE key = 'hlc_paused')
+BEGIN
+    UPDATE hlc_clock SET
+        counter = CASE WHEN new.updated_at > millis THEN 0 WHEN counter >= 99999 THEN 0 ELSE counter + 1 END,
+        millis = CASE WHEN new.updated_at > millis THEN new.updated_at WHEN counter >= 99999 THEN millis + 1 ELSE millis END
+    WHERE id = 1;
+    UPDATE item SET hlc = (SELECT printf('%015d-%05d-%s', millis, counter, node) FROM hlc_clock WHERE id = 1) WHERE id = new.id;
+END;
+
+CREATE TRIGGER item_hlc_update AFTER UPDATE ON item
+WHEN new.dirty = 1 AND new.hlc IS old.hlc AND NOT EXISTS (SELECT 1 FROM sync_meta WHERE key = 'hlc_paused')
+BEGIN
+    UPDATE hlc_clock SET
+        counter = CASE WHEN new.updated_at > millis THEN 0 WHEN counter >= 99999 THEN 0 ELSE counter + 1 END,
+        millis = CASE WHEN new.updated_at > millis THEN new.updated_at WHEN counter >= 99999 THEN millis + 1 ELSE millis END
+    WHERE id = 1;
+    UPDATE item SET hlc = (SELECT printf('%015d-%05d-%s', millis, counter, node) FROM hlc_clock WHERE id = 1) WHERE id = new.id;
+END;
+
+CREATE TRIGGER tag_hlc_insert AFTER INSERT ON tag
+WHEN new.dirty = 1 AND NOT EXISTS (SELECT 1 FROM sync_meta WHERE key = 'hlc_paused')
+BEGIN
+    UPDATE hlc_clock SET
+        counter = CASE WHEN new.updated_at > millis THEN 0 WHEN counter >= 99999 THEN 0 ELSE counter + 1 END,
+        millis = CASE WHEN new.updated_at > millis THEN new.updated_at WHEN counter >= 99999 THEN millis + 1 ELSE millis END
+    WHERE id = 1;
+    UPDATE tag SET hlc = (SELECT printf('%015d-%05d-%s', millis, counter, node) FROM hlc_clock WHERE id = 1) WHERE id = new.id;
+END;
+
+CREATE TRIGGER tag_hlc_update AFTER UPDATE ON tag
+WHEN new.dirty = 1 AND new.hlc IS old.hlc AND NOT EXISTS (SELECT 1 FROM sync_meta WHERE key = 'hlc_paused')
+BEGIN
+    UPDATE hlc_clock SET
+        counter = CASE WHEN new.updated_at > millis THEN 0 WHEN counter >= 99999 THEN 0 ELSE counter + 1 END,
+        millis = CASE WHEN new.updated_at > millis THEN new.updated_at WHEN counter >= 99999 THEN millis + 1 ELSE millis END
+    WHERE id = 1;
+    UPDATE tag SET hlc = (SELECT printf('%015d-%05d-%s', millis, counter, node) FROM hlc_clock WHERE id = 1) WHERE id = new.id;
+END;
+
+CREATE TRIGGER item_tag_hlc_insert AFTER INSERT ON item_tag
+WHEN new.dirty = 1 AND NOT EXISTS (SELECT 1 FROM sync_meta WHERE key = 'hlc_paused')
+BEGIN
+    UPDATE hlc_clock SET
+        counter = CASE WHEN new.updated_at > millis THEN 0 WHEN counter >= 99999 THEN 0 ELSE counter + 1 END,
+        millis = CASE WHEN new.updated_at > millis THEN new.updated_at WHEN counter >= 99999 THEN millis + 1 ELSE millis END
+    WHERE id = 1;
+    UPDATE item_tag SET hlc = (SELECT printf('%015d-%05d-%s', millis, counter, node) FROM hlc_clock WHERE id = 1) WHERE id = new.id;
+END;
+
+CREATE TRIGGER item_tag_hlc_update AFTER UPDATE ON item_tag
+WHEN new.dirty = 1 AND new.hlc IS old.hlc AND NOT EXISTS (SELECT 1 FROM sync_meta WHERE key = 'hlc_paused')
+BEGIN
+    UPDATE hlc_clock SET
+        counter = CASE WHEN new.updated_at > millis THEN 0 WHEN counter >= 99999 THEN 0 ELSE counter + 1 END,
+        millis = CASE WHEN new.updated_at > millis THEN new.updated_at WHEN counter >= 99999 THEN millis + 1 ELSE millis END
+    WHERE id = 1;
+    UPDATE item_tag SET hlc = (SELECT printf('%015d-%05d-%s', millis, counter, node) FROM hlc_clock WHERE id = 1) WHERE id = new.id;
+END;
+
+clock:
+SELECT * FROM hlc_clock WHERE id = 1;
+
+-- Receive: move the clock to a remote value if it is ahead.
+observeRemote:
+UPDATE hlc_clock SET millis = :millis, counter = :counter
+WHERE id = 1 AND (millis < :millis OR (millis = :millis AND counter < :counter));
+
+getMeta:
+SELECT value FROM sync_meta WHERE key = ?;
+
+setMeta:
+INSERT OR REPLACE INTO sync_meta (key, value) VALUES (?, ?);
+
+deleteMeta:
+DELETE FROM sync_meta WHERE key = ?;
+
+-- Rows waiting to be pushed, across all synced tables. Re-emits whenever any of them changes.
+countDirty:
+SELECT
+    (SELECT COUNT(*) FROM folder WHERE dirty = 1) +
+    (SELECT COUNT(*) FROM shelf_list WHERE dirty = 1) +
+    (SELECT COUNT(*) FROM item WHERE dirty = 1) +
+    (SELECT COUNT(*) FROM tag WHERE dirty = 1) +
+    (SELECT COUNT(*) FROM item_tag WHERE dirty = 1);

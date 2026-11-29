@@ -12,7 +12,7 @@ CREATE TABLE item (
     -- Provider identity, e.g. source = "tmdb", external_id = "603" (null for manual items).
     external_id TEXT,
     source TEXT,
-    -- planned | in_progress | completed
+    -- planned | in_progress | completed | dropped
     status TEXT NOT NULL DEFAULT 'planned',
     -- 0.5 .. 5.0 in 0.5 steps; only meaningful once completed.
     rating REAL,
@@ -32,7 +32,9 @@ CREATE TABLE item (
     details_fetched_at INTEGER,
     -- Added in schema 3 (migration 2.sqm): when the item first went in progress. With completed_at it
     -- places the item on the timeline; both can be edited by hand.
-    started_at INTEGER
+    started_at INTEGER,
+    -- Schema 4 (3.sqm): hybrid logical clock of the last local or remote edit; see Sync.sq.
+    hlc TEXT NOT NULL DEFAULT ''
 );
 
 CREATE INDEX item_list ON item(list_id);

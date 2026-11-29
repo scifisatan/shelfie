@@ -93,6 +93,10 @@ kotlin {
             implementation(libs.ktor.client.okhttp)
             implementation(libs.kotlinx.coroutines.android)
             implementation(libs.koin.android)
+            // Google sign-in on Android: Credential Manager returns a Google ID token for the Worker.
+            implementation(libs.androidx.credentials)
+            implementation(libs.androidx.credentials.play.services)
+            implementation(libs.googleid)
         }
         iosMain.dependencies {
             implementation(libs.sqldelight.native.driver)
@@ -129,6 +133,12 @@ val generateAppConfig = tasks.register("generateAppConfig") {
     inputs.property("id", id)
     val apiBaseUrl = providers.gradleProperty("api.baseUrl").orElse("").get().trim()
     inputs.property("apiBaseUrl", apiBaseUrl)
+    // Google's web client ID (used as the ID-token audience on Android) lives in the git-ignored
+    // local.properties, never in gradle.properties. Empty disables Google sign-in on Android.
+    val googleWebClientId = rootProject.file("local.properties").takeIf { it.exists() }?.readLines()
+        ?.map { it.trim() }?.firstOrNull { it.startsWith("google.webClientId=") }
+        ?.substringAfter("=")?.trim().orEmpty()
+    inputs.property("googleWebClientId", googleWebClientId)
     outputs.dir(outDir)
     doLast {
         val file = outDir.get().file("app/shelfie/config/AppConfig.kt").asFile
@@ -137,12 +147,14 @@ val generateAppConfig = tasks.register("generateAppConfig") {
             """
             |package app.shelfie.config
             |
-            |/** Generated from gradle.properties (`app.name`, `app.id`, `api.baseUrl`). Do not edit. */
+            |/** Generated from gradle.properties and local.properties. Do not edit. */
             |object AppConfig {
             |    const val APP_NAME: String = "$name"
             |    const val APP_ID: String = "$id"
             |    /** Worker base URL; empty means the platform's local `wrangler dev` default. */
             |    const val API_BASE_URL: String = "$apiBaseUrl"
+            |    /** Google web client ID from local.properties (`google.webClientId`); empty = sign-in off. */
+            |    const val GOOGLE_WEB_CLIENT_ID: String = "$googleWebClientId"
             |}
             |""".trimMargin()
         )

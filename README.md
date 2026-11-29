@@ -35,7 +35,21 @@ backend/                 Cloudflare Worker (TypeScript, Hono, Zod, D1, Workers s
 cd app
 ./gradlew :androidApp:assembleDebug        # APK: androidApp/build/outputs/apk/debug/androidApp-debug.apk
 ./gradlew :androidApp:installDebug         # install on a running emulator/device
+adb install -r androidApp/build/outputs/apk/debug/androidApp-debug.apk   # or install the APK by hand
 ```
+
+`app/local.properties` (git-ignored) holds machine-specific settings:
+
+```
+sdk.dir=/Users/you/Library/Android/sdk
+google.webClientId=1234-abc.apps.googleusercontent.com   # Google *web* client ID; empty = sign-in button disabled
+```
+
+On a physical phone, `10.0.2.2` doesn't reach your Mac: set `api.baseUrl=http://<your-mac-LAN-IP>:8787`
+in `app/gradle.properties` and run the Worker with `npx wrangler dev --local --ip 0.0.0.0`
+(or use `adb reverse tcp:8787 tcp:8787` with `api.baseUrl=http://localhost:8787`).
+Google sign-in on Android also needs an **Android** OAuth client in Google Cloud for package `app.shelfie`
+with the debug keystore's SHA-1.
 
 On Android 12+ the app uses dynamic color (Material You). On older versions it uses the brand scheme.
 From the emulator, the app reaches the local Worker at `http://10.0.2.2:8787`.
@@ -98,7 +112,7 @@ cd app
 ./gradlew :shared:iosSimulatorArm64Test     # the same tests on the iOS simulator (needs Xcode)
 ```
 
-The JVM run also includes `MigrationTest`, which builds a schema-2 database and migrates it to 3.
+The JVM run also includes `MigrationTest` (2 -> 3 and 3 -> 4) and `SyncEngineTest` (two devices, fake server).
 
 ## Backend (Cloudflare Worker, local only)
 
@@ -114,9 +128,21 @@ npm test                      # Vitest inside the Workers runtime (@cloudflare/v
 Provider keys live only on the server. For local dev put them in `backend/.dev.vars` (git-ignored):
 
 ```
-TMDB_KEY=...   # TMDB v3 API key or v4 read token (movies, TV). Without it, TV falls back to TVmaze.
-RAWG_KEY=...   # RAWG key (video games)
+TMDB_KEY=...                  # TMDB v3 API key or v4 read token (movies, TV). Without it, TV falls back to TVmaze.
+RAWG_KEY=...                  # RAWG key (video games)
+GOOGLE_WEB_CLIENT_ID=...      # Google OAuth *web* client ID (also the audience of Android ID tokens)
+GOOGLE_WEB_CLIENT_SECRET=...  # its secret (web redirect flow only)
+AUTH_SECRET=...               # random, signs the OAuth state cookie: `openssl rand -base64 32`
+ENVIRONMENT=dev               # enables the fake dev sign-in (POST /v1/auth/dev); never set in production
 ```
+
+Every key is optional: without the Google values sign-in is disabled (the app says so) and
+everything else works. The web client in Google Cloud needs the authorized origin
+`http://localhost:8787` and the redirect URI `http://localhost:8787/v1/auth/callback/google`.
+
+Local D1: `npm run db:migrate:local` applies `migrations/0001`-`0004`. The M4 schema edited 0001/0002
+in place (nothing was ever deployed), so if your local D1 predates M4, reset it first:
+`rm -rf .wrangler/state/v3/d1` and migrate again.
 
 In production they become Worker secrets (`wrangler secret put TMDB_KEY`). The app ships no keys.
 
@@ -127,6 +153,12 @@ Routes (all Zod-validated, JSON, CORS for GET):
 - `GET /v1/search?category=movies&q=dune&page=1` returns normalized `CatalogItem`s. Query 2 to 100
   characters (3 for places), page 1 to 10, 20 results per page.
 - `GET /v1/items/:source/:externalId?category=tv` returns full details, including TV seasons and episodes (shown read-only; there is no episode tracking)
+- `GET /v1/auth/config` says which sign-in methods are configured: `{ googleWeb, googleToken, dev }`
+- `GET /v1/auth/google/start` -> Google (PKCE) -> `GET /v1/auth/callback/google` sets the `shelfie_session` cookie (web)
+- `POST /v1/auth/google/token { idToken }` returns `{ token, user }` (Android; token sent as `Authorization: Bearer`)
+- `POST /v1/auth/dev { email }` fake sign-in, only when `ENVIRONMENT=dev`
+- `GET /v1/me`, `POST /v1/auth/signout`, `DELETE /v1/account` (removes the user, sessions and all synced rows)
+- `POST /v1/sync { cursor, changes }` returns `{ changes, cursor, hasMore, accepted }` (see below)
 - Everything else is served from the built web app (Workers static assets, SPA fallback). Build it
   first with `./gradlew :webApp:wasmJsBrowserDistribution` so `wrangler dev` serves the UI too.
 
@@ -148,14 +180,55 @@ Only Workers Free plan features are used: Workers, static assets, the Cache API 
 `wrangler.toml` has a placeholder D1 `database_id`, and nothing is deployed yet.
 Run `npm run cf-typegen` after editing `wrangler.toml` to regenerate `worker-configuration.d.ts`.
 
+## Google sign-in and sync (M4)
+
+Sign-in is optional; the app works fully signed out. Auth is hand-rolled on WebCrypto + D1 (no auth
+library: Better Auth bundled to ~770 KB and used too much CPU for the Free plan's 10 ms).
+
+- **Web:** "Sign in with Google" leaves the page for `/v1/auth/google/start`; the Worker exchanges the
+  code, verifies the ID token and sets an HttpOnly `shelfie_session` cookie. The web app is served by
+  the same Worker, so it's same-origin.
+- **Android:** Credential Manager returns a Google ID token (audience = the web client ID), which is
+  posted to `/v1/auth/google/token`. The session token is stored AES-GCM encrypted with an Android
+  Keystore key. iOS keeps it in memory only (no iOS app yet).
+- ID tokens are checked against Google's JWKS (RS256, issuer, expiry, audience). Sessions are random
+  32-byte tokens; only their SHA-256 is stored (`auth_session`), valid 180 days.
+
+Sync (`app/shared/.../data/sync/SyncEngine.kt`, `backend/src/sync.ts`):
+
+- Synced: folders, lists, items, tags, item-tags. Not synced: TV seasons/episodes and caches.
+- Each row carries a hybrid logical clock `hlc` ("millis-counter-node"). SQLite triggers
+  (`Sync.sq`) stamp it on every local write; per row, the newest `hlc` wins on device and server.
+  Deletes are tombstones, so a later delete beats an earlier edit (and vice versa).
+- A sync pushes up to 500 dirty rows, clears `dirty` on rows that didn't change meanwhile, applies
+  newer remote rows with `dirty = 0`, and repeats until caught up (pulls are paged by `server_version`).
+- Runs on app start/foreground, ~5 s after local edits, after sign-in, and on "Sync now" (Settings).
+- First sign-in uploads everything on the device; a second device merges its own data with the account.
+- Sign-out asks whether to keep the data on the device or remove it. "Delete account" removes the
+  server copy and keeps local data.
+- Server cost per sync: one counter update + one `INSERT ... SELECT FROM json_each(?)` per table (push),
+  one batch of five SELECTs (pull). Payloads are capped (1 MB, 500 rows).
+
+**Status.** Built and compiling: backend auth + sync (39 Vitest tests: LWW, tombstones, user
+isolation, paging, JWKS-mocked token checks); client sync engine (10 JVM tests with two devices and
+a fake server: convergence, offline edits, conflicts, delete vs edit, in-flight edits, paging, merge
+on sign-in) and the 3 -> 4 migration test. **Not yet tried end to end:** real Google sign-in on web
+or Android, the Settings screen in a running app, and two real clients syncing through `wrangler dev`.
+
+**Known gaps.** iOS token isn't persisted. Tags with the same name created on two devices stay two
+tags. Old Open Library descriptions cached before the Markdown fix stay until refreshed (D1 cache: 7
+days). Sync errors are shown as text in Settings, without retry backoff. Signing in to a different
+account with "keep data" merges this device's lists into that account.
+
 ## Data model (sync-ready)
 
 The tables are `folder`, `shelf_list`, `item`, `tag` and `item_tag`, plus the read-only provider
 tables (`tv_season`, `tv_episode`) and `remote_cache`. Every write bumps `updated_at` and sets
 `dirty = 1`, and deletes are tombstones.
 
-The app schema is at version 3. Migrations are in `app/shared/src/commonMain/sqldelight/migrations/`:
-`2.sqm` (2 -> 3) adds `item.started_at` and drops the old logbook table. On the web, the version is
+The app schema is at version 4. Migrations are in `app/shared/src/commonMain/sqldelight/migrations/`:
+`2.sqm` (2 -> 3) adds `item.started_at` and drops the old logbook table; `3.sqm` (3 -> 4) adds the
+`hlc` column, the clock/sync tables and triggers, and re-keys item-tags as `"<itemId>:<tagId>"`. On the web, the version is
 tracked with `PRAGMA user_version`, so an existing OPFS database is migrated in place.
 Every row has these columns:
 

@@ -106,11 +106,17 @@ fun ItemArtwork(imageUrl: String?, category: Category, modifier: Modifier = Modi
 fun statusLabel(category: Category?, status: ItemStatus): String =
     category?.statusLabel(status) ?: status.genericLabel
 
-/** Statuses to offer for [category]; mixed lists offer all three. */
+/** Statuses to offer for [category]; mixed lists offer every status. */
 fun statusesFor(category: Category?): List<ItemStatus> = category?.statuses ?: ItemStatus.entries
 
 fun ratingText(rating: Double): String =
     if (rating % 1.0 == 0.0) rating.toInt().toString() else rating.toString()
+
+/** Averages always show one decimal: 5 -> "5.0", 4.25 -> "4.3" (half up). */
+fun averageText(average: Double): String {
+    val tenths = kotlin.math.floor(average * 10 + 0.5).toLong()
+    return "${tenths / 10}.${tenths % 10}"
+}
 
 /**
  * Five stars in 0.5 steps. Tapping the left half of a star gives n - 0.5, the right half n.

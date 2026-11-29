@@ -12,6 +12,24 @@ export function plainText(input: string | null | undefined): string | undefined 
   return s || undefined;
 }
 
+/**
+ * Open Library descriptions are Markdown: "**bold**", "*italic*", "[text](url)", reference links
+ * ("([source][1])" plus "[1]: https://...") and "----" rules. Return plain text.
+ */
+export function markdownToText(input: string | null | undefined): string | undefined {
+  if (!input || !input.trim()) return undefined;
+  let s = input.replace(/\r\n/g, "\n");
+  s = s.replace(/^\s*\[[^\]]+\]:\s*\S+.*$/gm, ""); // reference definitions
+  s = s.replace(/\(\s*\[(?:source|Source)\]\[\d+\]\s*\)/g, ""); // "([source][1])"
+  s = s.replace(/!\[([^\]]*)\]\([^)]*\)/g, "$1"); // images
+  s = s.replace(/\[([^\]]+)\]\([^)]*\)/g, "$1").replace(/\[([^\]]+)\]\[\d+\]/g, "$1"); // links
+  s = s.replace(/^\s*(?:-{3,}|\*{3,}|_{3,})\s*$/gm, ""); // rules
+  s = s.replace(/^\s{0,3}#{1,6}\s+/gm, "").replace(/^\s{0,3}>\s?/gm, ""); // headings, quotes
+  s = s.replace(/(\*\*|__)(?=\S)([\s\S]*?\S)\1/g, "$2").replace(/(^|[^\w*])(\*|_)(?=\S)([^*_\n]*?\S)\2(?![\w*])/g, "$1$3"); // emphasis
+  s = s.replace(/\\([*_\[\]()#>-])/g, "$1"); // escapes
+  return plainText(s);
+}
+
 /** "2022-02-18" or "2022-02-18T12:00:00Z" -> 2022. */
 export function yearOf(date: string | null | undefined): number | undefined {
   if (!date || date.length < 4) return undefined;

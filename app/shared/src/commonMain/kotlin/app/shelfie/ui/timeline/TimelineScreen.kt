@@ -75,7 +75,7 @@ import app.shelfie.ui.components.ItemArtwork
 import app.shelfie.ui.components.RatingBar
 import app.shelfie.ui.components.formatDay
 import app.shelfie.ui.components.monthName
-import app.shelfie.ui.components.ratingText
+import app.shelfie.ui.components.averageText
 import app.shelfie.ui.components.today
 import coil3.compose.SubcomposeAsyncImage
 import org.koin.compose.viewmodel.koinViewModel
@@ -290,7 +290,7 @@ private fun SummaryCard(summary: YearSummary, modifier: Modifier = Modifier) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Filled.Star, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.tertiary)
                         Text(
-                            "${ratingText(avg)} average rating",
+                            "${averageText(avg)} average rating",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onPrimaryContainer,
                             modifier = Modifier.padding(start = 4.dp),

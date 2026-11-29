@@ -5,7 +5,9 @@ CREATE TABLE tag (
     created_at INTEGER NOT NULL,
     updated_at INTEGER NOT NULL,
     deleted INTEGER AS kotlin.Boolean NOT NULL DEFAULT 0,
-    dirty INTEGER AS kotlin.Boolean NOT NULL DEFAULT 1
+    dirty INTEGER AS kotlin.Boolean NOT NULL DEFAULT 1,
+    -- Schema 4 (3.sqm): hybrid logical clock of the last local or remote edit; see Sync.sq.
+    hlc TEXT NOT NULL DEFAULT ''
 );
 
 -- Links are tombstoned too, and revived (deleted = 0) when re-added, so the
@@ -17,7 +19,9 @@ CREATE TABLE item_tag (
     created_at INTEGER NOT NULL,
     updated_at INTEGER NOT NULL,
     deleted INTEGER AS kotlin.Boolean NOT NULL DEFAULT 0,
-    dirty INTEGER AS kotlin.Boolean NOT NULL DEFAULT 1
+    dirty INTEGER AS kotlin.Boolean NOT NULL DEFAULT 1,
+    -- Schema 4 (3.sqm): hybrid logical clock of the last local or remote edit; see Sync.sq.
+    hlc TEXT NOT NULL DEFAULT ''
 );
 
 CREATE UNIQUE INDEX item_tag_pair ON item_tag(item_id, tag_id);

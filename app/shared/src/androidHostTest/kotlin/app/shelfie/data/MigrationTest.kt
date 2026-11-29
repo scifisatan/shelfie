@@ -5,6 +5,7 @@ import app.cash.sqldelight.async.coroutines.awaitMigrate
 import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
 import app.shelfie.db.ShelfieDatabase
 import app.cash.sqldelight.async.coroutines.awaitAsOne
+import app.cash.sqldelight.async.coroutines.awaitAsList
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -45,6 +46,41 @@ class MigrationTest {
         assertEquals("Heat", item.title)
         assertEquals(500L, item.completed_at)
         assertEquals(null, item.started_at)
-        assertEquals(3L, ShelfieDatabase.Schema.version)
+        assertEquals(4L, ShelfieDatabase.Schema.version)
+    }
+
+    /** Schema 3 had no sync clock. Migrating to 4 backfills every row's hlc and stamps later edits. */
+    @Test
+    fun schema3To4BackfillsClocksAndStampsEdits() = runTest {
+        val driver = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY)
+        ShelfieDatabase.Schema.awaitCreate(driver)
+        // Reshape the fresh v4 DB back into v3.
+        for (t in listOf("folder", "shelf_list", "item", "tag", "item_tag")) {
+            driver.execute(null, "DROP TRIGGER ${t}_hlc_insert", 0)
+            driver.execute(null, "DROP TRIGGER ${t}_hlc_update", 0)
+            driver.execute(null, "ALTER TABLE $t DROP COLUMN hlc", 0)
+        }
+        driver.execute(null, "DROP TABLE hlc_clock", 0)
+        driver.execute(null, "DROP TABLE sync_meta", 0)
+        driver.execute(null, "INSERT INTO shelf_list(id, name, category, created_at, updated_at) VALUES ('l1', 'Films', 'movies', 1, 700)", 0)
+        driver.execute(null, "INSERT INTO item(id, list_id, category, title, status, last_interaction_at, created_at, updated_at) VALUES ('i1', 'l1', 'movies', 'Heat', 'planned', 1, 1, 900)", 0)
+        driver.execute(null, "INSERT INTO tag(id, name, created_at, updated_at) VALUES ('t1', 'Fav', 1, 1)", 0)
+        driver.execute(null, "INSERT INTO item_tag(id, item_id, tag_id, created_at, updated_at) VALUES ('random-uuid', 'i1', 't1', 1, 1)", 0)
+
+        ShelfieDatabase.Schema.awaitMigrate(driver, 3, 4)
+
+        val db = ShelfieDatabase(driver)
+        val item = db.itemQueries.selectById("i1").awaitAsOne()
+        assertTrue(Regex("""000000000000900-00000-[0-9a-f]{8}""").matches(item.hlc), item.hlc)
+        var linkId = ""
+        driver.executeQuery(null, "SELECT id FROM item_tag", { c -> c.next(); linkId = c.getString(0)!!; app.cash.sqldelight.db.QueryResult.Unit }, 0)
+        assertEquals("i1:t1", linkId)
+        // The clock starts after the newest row, and an edit gets a later stamp.
+        db.itemQueries.setNotes(notes = "x", updatedAt = 950, id = "i1")
+        val edited = db.itemQueries.selectById("i1").awaitAsOne().hlc
+        assertTrue(edited > item.hlc && edited.startsWith("000000000000950-00000-"), edited)
+        db.itemQueries.setNotes(notes = "y", updatedAt = 100, id = "i1") // device clock went backwards
+        val later = db.itemQueries.selectById("i1").awaitAsOne().hlc
+        assertTrue(later > edited && later.startsWith("000000000000950-00001-"), later)
     }
 }

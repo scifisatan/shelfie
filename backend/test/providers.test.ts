@@ -9,7 +9,7 @@ import { tmdb } from "../src/providers/tmdb";
 import { tvMaze } from "../src/providers/tvmaze";
 import { createContext, ProviderError } from "../src/providers/types";
 import { CatalogItem } from "../src/schema";
-import { plainText, yearOf } from "../src/text";
+import { markdownToText, plainText, yearOf } from "../src/text";
 import anilistDetails from "./fixtures/anilist_details.json";
 import anilistSearch from "./fixtures/anilist_search.json";
 import itunesAlbums from "./fixtures/itunes_albums.json";
@@ -189,5 +189,11 @@ describe("text helpers", () => {
     expect(plainText("<p>One<br/>Two &amp; three</p>")).toBe("One\nTwo & three");
     expect(plainText("<p> </p>")).toBeUndefined();
     expect(yearOf("2022-02-18T12:00:00Z")).toBe(2022);
+  });
+
+  it("turns Open Library Markdown into plain text", () => {
+    const md = "**From the *New York Times* bestselling author**, a [novel](https://x.test) of _labyrinths_.\r\n\r\n----------\r\n([source][1])\r\n\r\n[1]: https://example.test/piranesi";
+    expect(markdownToText(md)).toBe("From the New York Times bestselling author, a novel of labyrinths.");
+    expect(markdownToText("snake_case_name stays")).toBe("snake_case_name stays");
   });
 });

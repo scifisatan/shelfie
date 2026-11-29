@@ -6,6 +6,7 @@ import app.shelfie.data.db.DatabaseProvider
 import app.shelfie.model.ItemWithList
 import app.shelfie.model.Tag
 import app.shelfie.util.WallClock
+import app.shelfie.util.itemTagId
 import app.shelfie.util.newId
 import kotlinx.coroutines.flow.Flow
 
@@ -67,14 +68,17 @@ class TagRepository(
         }
     }
 
-    /** Links are unique per (item, tag): revive a tombstoned link instead of inserting a duplicate. */
+    /**
+     * Links are unique per (item, tag): revive a tombstoned link instead of inserting a duplicate. The id is
+     * derived from the pair, so tagging the same item with the same tag on two devices syncs as one row.
+     */
     private suspend fun setTagged(itemId: String, tagId: String, tagged: Boolean) {
         val db = databases.get()
         val now = clock.nowMillis()
         val existing = db.tagQueries.selectLink(itemId, tagId).awaitAsOneOrNull()
         when {
             existing == null && tagged ->
-                db.tagQueries.insertLink(id = newId(), item_id = itemId, tag_id = tagId, created_at = now, updated_at = now)
+                db.tagQueries.insertLink(id = itemTagId(itemId, tagId), item_id = itemId, tag_id = tagId, created_at = now, updated_at = now)
             existing != null && existing.deleted == tagged ->
                 db.tagQueries.setLinkDeleted(deleted = !tagged, updatedAt = now, id = existing.id)
         }

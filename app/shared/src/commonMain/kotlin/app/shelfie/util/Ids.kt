@@ -6,6 +6,9 @@ import kotlin.uuid.Uuid
 /** Time-ordered UUIDv7 string ids, safe to generate offline on any device (used as sync keys). */
 fun newId(): String = Uuid.generateV7().toString()
 
+/** An item-tag link's id is its pair, so the same link made on two devices is one synced row. */
+fun itemTagId(itemId: String, tagId: String): String = "$itemId:$tagId"
+
 /** Rounds to the nearest 0.5 and clamps to 0.5..5.0; `null` clears the rating. */
 fun normalizeRating(value: Double?): Double? {
     if (value == null || value <= 0.0) return null

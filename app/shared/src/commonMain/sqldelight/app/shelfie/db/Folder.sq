@@ -8,7 +8,9 @@ CREATE TABLE folder (
     created_at INTEGER NOT NULL,
     updated_at INTEGER NOT NULL,
     deleted INTEGER AS kotlin.Boolean NOT NULL DEFAULT 0,
-    dirty INTEGER AS kotlin.Boolean NOT NULL DEFAULT 1
+    dirty INTEGER AS kotlin.Boolean NOT NULL DEFAULT 1,
+    -- Schema 4 (3.sqm): hybrid logical clock of the last local or remote edit; see Sync.sq.
+    hlc TEXT NOT NULL DEFAULT ''
 );
 
 selectAllWithCounts:

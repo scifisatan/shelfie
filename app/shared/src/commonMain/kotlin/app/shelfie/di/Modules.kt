@@ -1,6 +1,10 @@
 package app.shelfie.di
 
 import app.shelfie.data.FolderRepository
+import app.shelfie.data.account.AccountApi
+import app.shelfie.data.account.AccountRepository
+import app.shelfie.data.sync.SyncEngine
+import app.shelfie.ui.account.AccountViewModel
 import app.shelfie.data.ItemRepository
 import app.shelfie.data.ListRepository
 import app.shelfie.data.TagRepository
@@ -39,6 +43,10 @@ val dataModule = module {
     single { ShelfieApi(get(), get()) }
     single { CatalogRepository(get(), get(), get()) }
     single { MetadataService(get(), get()) }
+
+    single { AccountApi(get(), get(), get()) }
+    single { SyncEngine(get(), get<AccountApi>(), get()) }
+    single { AccountRepository(get(), get(), get(), get()) }
 }
 
 val viewModelModule = module {
@@ -50,6 +58,7 @@ val viewModelModule = module {
     viewModelOf(::TagsViewModel)
     viewModelOf(::SearchViewModel)
     viewModelOf(::TimelineViewModel)
+    viewModelOf(::AccountViewModel)
 }
 
 /** Platform differences for HTTP. [sendUserAgent]: false on the web, where the browser sets it. */
@@ -59,7 +68,7 @@ data class HttpPlatform(val sendUserAgent: Boolean = true)
 fun apiConfig(platformDefault: String) =
     ApiConfig(app.shelfie.config.AppConfig.API_BASE_URL.ifBlank { platformDefault })
 
-/** Must provide a [app.shelfie.data.db.DriverFactory], an [ApiConfig] and an [HttpPlatform]. */
+/** Must provide a [app.shelfie.data.db.DriverFactory], an [ApiConfig], an [HttpPlatform] and a TokenStore. */
 expect val platformModule: Module
 
 fun initKoin(appDeclaration: KoinAppDeclaration = {}): KoinApplication = startKoin {

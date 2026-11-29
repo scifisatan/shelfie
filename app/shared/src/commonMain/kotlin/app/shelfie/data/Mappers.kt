@@ -80,7 +80,7 @@ internal fun Search.toModel() = ItemWithList(
     ItemRow(
         id, list_id, category, title, subtitle, year, image_url, link, external_id, source, status, rating, notes,
         pinned, position, completed_at, last_interaction_at, created_at, updated_at, deleted, dirty,
-        description, metadata, details_fetched_at, started_at,
+        description, metadata, details_fetched_at, started_at, hlc,
     ).toModel(),
     list_name,
 )
@@ -89,7 +89,7 @@ internal fun SelectItemsForTag.toModel() = ItemWithList(
     ItemRow(
         id, list_id, category, title, subtitle, year, image_url, link, external_id, source, status, rating, notes,
         pinned, position, completed_at, last_interaction_at, created_at, updated_at, deleted, dirty,
-        description, metadata, details_fetched_at, started_at,
+        description, metadata, details_fetched_at, started_at, hlc,
     ).toModel(),
     list_name,
 )

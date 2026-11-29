@@ -65,6 +65,8 @@ class TimelineTest {
             testItem("b", Category.WINES, ItemStatus.COMPLETED, completedAt = noon(LocalDate(2026, 5, 2)), rating = 4.0),
         )
         assertEquals(4.3, Timeline.build(pair, null, 2026, zone).summary!!.averageRating)
+        assertEquals("5.0", app.shelfie.ui.components.averageText(5.0))
+        assertEquals("4.3", app.shelfie.ui.components.averageText(4.25))
     }
 
     @Test

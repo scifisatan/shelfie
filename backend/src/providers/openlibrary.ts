@@ -1,5 +1,5 @@
 import type { CatalogItem } from "../schema";
-import { compact, joinNames, nonBlank, plainText } from "../text";
+import { compact, joinNames, markdownToText, nonBlank, plainText } from "../text";
 import type { Provider, ProviderContext } from "./types";
 
 const ORIGIN = "https://openlibrary.org";
@@ -67,7 +67,7 @@ export const openLibrary: Provider = {
       externalId: id,
       title,
       imageUrl: base?.imageUrl ?? (cover ? coverUrl(cover) : undefined),
-      description: plainText(desc),
+      description: markdownToText(desc),
       metadata: compact({
         ...(base?.metadata ?? {}),
         genres: (work.subjects ?? []).slice(0, 6).length ? (work.subjects ?? []).slice(0, 6) : base?.metadata.genres,
