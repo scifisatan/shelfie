@@ -1,5 +1,12 @@
 package app.shelfie.ui
 
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import app.shelfie.resources.Res
+import app.shelfie.resources.figtree_extrabold
+import app.shelfie.resources.figtree_regular
+import app.shelfie.resources.figtree_semibold
+import app.shelfie.resources.unbounded_extrabold
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffold
@@ -56,7 +63,17 @@ fun App() {
     val cardRenderer = koinInject<app.shelfie.ui.share.OgCardRenderer>()
     val platformContext = coil3.compose.LocalPlatformContext.current
     val fonts = androidx.compose.ui.platform.LocalFontFamilyResolver.current
-    androidx.compose.runtime.LaunchedEffect(Unit) { cardRenderer.attach(platformContext, fonts) }
+    // Brand fonts for the card. On the web they arrive asynchronously (null until then), so the renderer is
+    // only attached once they are in and a card never goes out in a fallback font.
+    val unbounded = app.shelfie.ui.platform.rememberLoadedFont(Res.font.unbounded_extrabold, FontWeight.ExtraBold)
+    val figtree = app.shelfie.ui.platform.rememberLoadedFont(Res.font.figtree_regular, FontWeight.Normal)
+    val figtreeSemi = app.shelfie.ui.platform.rememberLoadedFont(Res.font.figtree_semibold, FontWeight.SemiBold)
+    val figtreeExtra = app.shelfie.ui.platform.rememberLoadedFont(Res.font.figtree_extrabold, FontWeight.ExtraBold)
+    androidx.compose.runtime.LaunchedEffect(unbounded, figtree, figtreeSemi, figtreeExtra) {
+        val display = unbounded ?: return@LaunchedEffect
+        val body = listOfNotNull(figtree, figtreeSemi, figtreeExtra).takeIf { it.size == 3 } ?: return@LaunchedEffect
+        cardRenderer.attach(platformContext, fonts, app.shelfie.ui.share.CardFonts(FontFamily(display), FontFamily(body)))
+    }
     // Created eagerly so published lists keep their preview cards current in the background.
     koinInject<app.shelfie.data.account.PublicListRepository>()
     // App start and every return to the foreground: check the session and sync.

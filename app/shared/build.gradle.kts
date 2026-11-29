@@ -166,3 +166,8 @@ val generateAppConfig = tasks.register("generateAppConfig") {
 kotlin.sourceSets.commonMain {
     kotlin.srcDir(generateAppConfig)
 }
+
+compose.resources {
+    packageOfResClass = "app.shelfie.resources"
+    publicResClass = false
+}
