@@ -37,3 +37,11 @@ kotlin {
         }
     }
 }
+
+// The Worker's public list pages (/l/<slug>) use the brand fonts too: ship the TTFs at a stable /fonts/ path.
+tasks.named<ProcessResources>("wasmJsProcessResources") {
+    from(project(":shared").layout.projectDirectory.dir("src/commonMain/composeResources/font")) {
+        include("*.ttf")
+        into("fonts")
+    }
+}

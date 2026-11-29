@@ -368,7 +368,7 @@ app.get("/l/:slug", async (c) => {
         "Content-Type": "text/html; charset=utf-8",
         "Cache-Control": `public, max-age=${maxAge}`,
         "X-Robots-Tag": "noindex",
-        "Content-Security-Policy": "default-src 'none'; img-src https: http:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'",
+        "Content-Security-Policy": "default-src 'none'; img-src https: http:; style-src 'unsafe-inline'; font-src 'self'; base-uri 'none'; form-action 'none'",
         "Referrer-Policy": "no-referrer",
       },
     });
