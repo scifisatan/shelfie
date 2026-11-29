@@ -1,5 +1,5 @@
--- TV structure from the provider (TMDB or TVmaze). Rows are upserted on refresh so episode ids
--- (and the `watched` flag, used from M3) stay stable; episodes the provider dropped become tombstones.
+-- TV structure from the provider (TMDB or TVmaze), shown read-only. Rows are upserted on refresh so
+-- ids stay stable; episodes the provider dropped become tombstones.
 CREATE TABLE tv_season (
     id TEXT NOT NULL PRIMARY KEY,
     item_id TEXT NOT NULL REFERENCES item(id),
@@ -23,8 +23,6 @@ CREATE TABLE tv_episode (
     title TEXT,
     air_date TEXT,
     runtime INTEGER,
-    watched INTEGER AS kotlin.Boolean NOT NULL DEFAULT 0,
-    watched_at INTEGER,
     created_at INTEGER NOT NULL,
     updated_at INTEGER NOT NULL,
     deleted INTEGER AS kotlin.Boolean NOT NULL DEFAULT 0,
@@ -58,8 +56,8 @@ softDeleteSeason:
 UPDATE tv_season SET deleted = 1, updated_at = :updatedAt, dirty = 1 WHERE id = :id;
 
 insertEpisode:
-INSERT INTO tv_episode(id, item_id, season_number, episode_number, title, air_date, runtime, watched, watched_at, created_at, updated_at, deleted, dirty)
-VALUES (?, ?, ?, ?, ?, ?, ?, 0, NULL, ?, ?, 0, 1);
+INSERT INTO tv_episode(id, item_id, season_number, episode_number, title, air_date, runtime, created_at, updated_at, deleted, dirty)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 1);
 
 updateEpisode:
 UPDATE tv_episode SET title = :title, air_date = :airDate, runtime = :runtime,

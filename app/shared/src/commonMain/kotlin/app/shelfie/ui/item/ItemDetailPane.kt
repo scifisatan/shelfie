@@ -134,7 +134,7 @@ fun ItemDetailPane(
                         Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
                     ) {
-                        val statuses = ItemStatus.entries
+                        val statuses = item.category.statuses
                         statuses.forEachIndexed { index, status ->
                             ToggleButton(
                                 checked = item.status == status,
@@ -159,8 +159,9 @@ fun ItemDetailPane(
                     }
                 }
 
+                // Rating is asked for on completion; dropped items can still be rated by hand.
                 AnimatedVisibility(
-                    visible = item.status == ItemStatus.COMPLETED,
+                    visible = item.status == ItemStatus.COMPLETED || item.status == ItemStatus.DROPPED,
                     enter = fadeIn() + expandVertically(),
                     exit = fadeOut() + shrinkVertically(),
                 ) {
@@ -176,6 +177,8 @@ fun ItemDetailPane(
                         }
                     }
                 }
+
+                TimelineDatesCard(item, onStarted = viewModel::setStartedOn, onFinished = viewModel::setFinishedOn)
 
                 NotesField(item.id, item.notes.orEmpty(), viewModel::saveNotes)
 
@@ -210,6 +213,9 @@ fun ItemDetailPane(
         }
     }
 
+    if (state.askRating && item != null) {
+        RatingSheet(item, onDismiss = viewModel::dismissRating, onRate = viewModel::rateFromSheet)
+    }
     if (editing && item != null) {
         ItemEditorSheet(
             title = "Edit item",

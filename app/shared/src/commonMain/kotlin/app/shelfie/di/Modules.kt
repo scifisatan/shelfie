@@ -3,7 +3,6 @@ package app.shelfie.di
 import app.shelfie.data.FolderRepository
 import app.shelfie.data.ItemRepository
 import app.shelfie.data.ListRepository
-import app.shelfie.data.LogbookRepository
 import app.shelfie.data.TagRepository
 import app.shelfie.data.db.DatabaseProvider
 import app.shelfie.data.MetadataService
@@ -15,7 +14,7 @@ import app.shelfie.ui.home.HomeViewModel
 import app.shelfie.ui.item.ItemDetailViewModel
 import app.shelfie.ui.add.ProviderSearchViewModel
 import app.shelfie.ui.list.ListViewModel
-import app.shelfie.ui.logbook.LogbookViewModel
+import app.shelfie.ui.timeline.TimelineViewModel
 import app.shelfie.ui.search.SearchViewModel
 import app.shelfie.ui.tags.TagItemsViewModel
 import app.shelfie.ui.tags.TagsViewModel
@@ -35,7 +34,6 @@ val dataModule = module {
     single { ListRepository(get(), get()) }
     single { ItemRepository(get(), get()) }
     single { TagRepository(get(), get()) }
-    single { LogbookRepository(get()) }
 
     single { createHttpClient(sendUserAgent = get<HttpPlatform>().sendUserAgent) }
     single { ShelfieApi(get(), get()) }
@@ -51,7 +49,7 @@ val viewModelModule = module {
     viewModel { params -> TagItemsViewModel(params.get(), get()) }
     viewModelOf(::TagsViewModel)
     viewModelOf(::SearchViewModel)
-    viewModelOf(::LogbookViewModel)
+    viewModelOf(::TimelineViewModel)
 }
 
 /** Platform differences for HTTP. [sendUserAgent]: false on the web, where the browser sets it. */

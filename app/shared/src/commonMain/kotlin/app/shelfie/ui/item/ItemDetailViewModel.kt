@@ -18,6 +18,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.datetime.LocalDate
+import app.shelfie.ui.components.toNoonMillis
 
 data class ItemDetailUiState(
     val loading: Boolean = true,
@@ -31,6 +33,8 @@ data class ItemDetailUiState(
     /** Name of the provider the item came from, for "Open on ..." and attribution. */
     val providerName: String? = null,
     val refreshError: String? = null,
+    /** Show the rating sheet: the item was just marked completed here. */
+    val askRating: Boolean = false,
 )
 
 class ItemDetailViewModel(
@@ -42,6 +46,7 @@ class ItemDetailViewModel(
 ) : ViewModel() {
 
     private val refreshError = MutableStateFlow<String?>(null)
+    private val askRating = MutableStateFlow(false)
 
     private val base = combine(
         itemRepository.observeItem(itemId),
@@ -63,10 +68,9 @@ class ItemDetailViewModel(
     val state: StateFlow<ItemDetailUiState> = combine(
         base,
         itemRepository.observeSeasons(itemId),
-        metadata.refreshing,
-        refreshError,
-    ) { s, seasons, refreshing, error ->
-        s.copy(seasons = seasons, refreshing = itemId in refreshing, refreshError = error)
+        combine(metadata.refreshing, refreshError, askRating) { r, e, a -> Triple(r, e, a) },
+    ) { s, seasons, (refreshing, error, ask) ->
+        s.copy(seasons = seasons, refreshing = itemId in refreshing, refreshError = error, askRating = ask && s.item != null)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ItemDetailUiState())
 
     fun refreshDetails() = launch {
@@ -76,8 +80,24 @@ class ItemDetailViewModel(
             .onFailure { refreshError.value = "Couldn\u2019t refresh: ${it.message?.take(120) ?: "network error"}" }
     }
 
-    fun setStatus(status: ItemStatus) = launch { itemRepository.setStatus(itemId, status) }
+    /** Reaching the completed state ("Watched", "Read", "Visited"...) asks for a rating. */
+    fun setStatus(status: ItemStatus) {
+        val item = state.value.item
+        if (status == ItemStatus.COMPLETED && item != null && item.status != ItemStatus.COMPLETED) {
+            askRating.value = true
+        }
+        launch { itemRepository.setStatus(itemId, status) }
+    }
+
+    fun dismissRating() { askRating.value = false }
     fun setRating(rating: Double?) = launch { itemRepository.setRating(itemId, rating) }
+    fun rateFromSheet(rating: Double) {
+        askRating.value = false
+        setRating(rating)
+    }
+
+    fun setStartedOn(date: LocalDate) = launch { itemRepository.setStartedAt(itemId, date.toNoonMillis()) }
+    fun setFinishedOn(date: LocalDate) = launch { itemRepository.setCompletedAt(itemId, date.toNoonMillis()) }
     fun saveNotes(notes: String) = launch { itemRepository.setNotes(itemId, notes) }
     fun setPinned(pinned: Boolean) = launch { itemRepository.setPinned(itemId, pinned) }
     fun updateDetails(draft: ItemDraft) = launch { if (draft.title.isNotBlank()) itemRepository.updateDetails(itemId, draft) }

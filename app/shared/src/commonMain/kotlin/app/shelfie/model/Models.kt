@@ -1,5 +1,6 @@
 package app.shelfie.model
 
+
 data class Folder(
     val id: String,
     val name: String,
@@ -16,7 +17,14 @@ data class ShelfList(
     val position: Long,
     val itemCount: Long,
     val completedCount: Long,
-)
+    val droppedCount: Long = 0,
+) {
+    /** Items that still count toward progress: dropped ones are left out of both sides. */
+    val activeCount: Long get() = itemCount - droppedCount
+
+    /** Completed share of the non-dropped items, 0..1 (0 for an empty list). */
+    val progress: Float get() = if (activeCount <= 0) 0f else completedCount.toFloat() / activeCount
+}
 
 data class Item(
     val id: String,
@@ -41,6 +49,8 @@ data class Item(
     val description: String? = null,
     val metadata: ItemMetadata? = null,
     val detailsFetchedAt: Long? = null,
+    /** When it first went in progress; with [completedAt], its place on the timeline. */
+    val startedAt: Long? = null,
 )
 
 /** An item shown outside its list (tag view, search), with the list it lives in. */
@@ -51,27 +61,6 @@ data class Tag(
     val name: String,
     val color: Long?,
     val itemCount: Long = 0,
-)
-
-enum class LogKind(val key: String) {
-    STATUS("status"), RATING("rating");
-
-    companion object {
-        fun fromKey(key: String) = entries.firstOrNull { it.key == key } ?: STATUS
-    }
-}
-
-data class LogEntry(
-    val id: String,
-    val itemId: String,
-    val listId: String,
-    val kind: LogKind,
-    val status: ItemStatus?,
-    val rating: Double?,
-    val occurredAt: Long,
-    val itemTitle: String,
-    val itemCategory: Category,
-    val itemImageUrl: String?,
 )
 
 /** Fields for a new item: typed by hand, or filled from a provider result. */
@@ -88,7 +77,7 @@ data class ItemDraft(
     val metadata: ItemMetadata? = null,
 )
 
-/** A TV season stored locally with its episodes (episode watch toggles arrive in a later milestone). */
+/** A TV season stored locally with its episodes (display only). */
 data class Season(
     val number: Int,
     val name: String?,
@@ -104,7 +93,6 @@ data class Episode(
     val title: String?,
     val airDate: String?,
     val runtimeMinutes: Int?,
-    val watched: Boolean,
 )
 
 enum class SortMode(val key: String, val label: String) {
@@ -147,12 +135,16 @@ object ItemOrdering {
             SortMode.RECENTLY_ADDED -> compareByDescending { it.createdAt }
             SortMode.RATING -> compareByDescending<Item> { it.rating ?: -1.0 }.thenBy { it.title.lowercase() }
             SortMode.RELEASE_YEAR -> compareByDescending<Item> { it.year ?: Int.MIN_VALUE }.thenBy { it.title.lowercase() }
-            // Completed first (most recent completion first), then in progress, then planned.
-            SortMode.COMPLETION -> compareByDescending<Item> { it.status.ordinal }
+            // Completed first (most recent completion first), then dropped, in progress, not started.
+            SortMode.COMPLETION -> compareBy<Item> { COMPLETION_RANK.getValue(it.status) }
                 .thenByDescending { it.completedAt ?: 0L }
                 .thenBy { it.title.lowercase() }
             SortMode.LAST_INTERACTION -> compareByDescending { it.lastInteractionAt }
         }
         return filtered.sortedWith(compareByDescending<Item> { it.pinned }.then(comparator))
     }
+
+    private val COMPLETION_RANK = mapOf(
+        ItemStatus.COMPLETED to 0, ItemStatus.DROPPED to 1, ItemStatus.IN_PROGRESS to 2, ItemStatus.PLANNED to 3,
+    )
 }

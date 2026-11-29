@@ -342,13 +342,17 @@ private fun ListRow(
             Column(Modifier.padding(start = 16.dp).weight(1f)) {
                 Text(list.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(
-                    "${list.type.label} · ${list.itemCount} ${if (list.itemCount == 1L) "item" else "items"}",
+                    buildString {
+                        append("${list.type.label} · ${list.itemCount} ${if (list.itemCount == 1L) "item" else "items"}")
+                        if (list.droppedCount > 0) append(" · ${list.droppedCount} dropped")
+                    },
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                if (list.itemCount > 0) {
+                // Dropped items count as neither done nor still to do.
+                if (list.activeCount > 0) {
                     LinearWavyProgressIndicator(
-                        progress = { list.completedCount.toFloat() / list.itemCount },
+                        progress = { list.progress },
                         modifier = Modifier.padding(top = 8.dp).fillMaxWidth(0.6f),
                     )
                 }

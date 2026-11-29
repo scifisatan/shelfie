@@ -1,0 +1,6 @@
+-- Schema 2 -> 3 (M3): the timeline replaces the event log. Items carry when they were started
+-- (completed_at already exists); the log_entry table goes away.
+ALTER TABLE item ADD COLUMN started_at INTEGER;
+DROP INDEX IF EXISTS log_entry_occurred;
+DROP INDEX IF EXISTS log_entry_item;
+DROP TABLE IF EXISTS log_entry;

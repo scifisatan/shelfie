@@ -29,7 +29,10 @@ CREATE TABLE item (
     -- (see model/Metadata.kt), and when details were last fetched from the provider.
     description TEXT,
     metadata TEXT,
-    details_fetched_at INTEGER
+    details_fetched_at INTEGER,
+    -- Added in schema 3 (migration 2.sqm): when the item first went in progress. With completed_at it
+    -- places the item on the timeline; both can be edited by hand.
+    started_at INTEGER
 );
 
 CREATE INDEX item_list ON item(list_id);
@@ -83,9 +86,23 @@ SELECT * FROM item WHERE list_id = :listId AND category = :category AND lower(tr
 
 setStatus:
 UPDATE item SET
-    status = :status, completed_at = :completedAt,
+    status = :status, started_at = :startedAt, completed_at = :completedAt,
     last_interaction_at = :updatedAt, updated_at = :updatedAt, dirty = 1
 WHERE id = :id;
+
+setStartedAt:
+UPDATE item SET started_at = :startedAt, updated_at = :updatedAt, dirty = 1 WHERE id = :id;
+
+setCompletedAt:
+UPDATE item SET completed_at = :completedAt, updated_at = :updatedAt, dirty = 1 WHERE id = :id;
+
+-- The timeline: finished items (with a completion date) and what is in progress, across live lists.
+selectTimeline:
+SELECT item.* FROM item
+JOIN shelf_list ON shelf_list.id = item.list_id
+WHERE item.deleted = 0 AND shelf_list.deleted = 0 AND (
+    item.status = 'in_progress' OR (item.status = 'completed' AND item.completed_at IS NOT NULL)
+);
 
 setRating:
 UPDATE item SET rating = :rating, last_interaction_at = :updatedAt, updated_at = :updatedAt, dirty = 1
@@ -112,3 +129,4 @@ UPDATE item SET deleted = 1, dirty = 1, updated_at = :updatedAt WHERE list_id = 
 
 selectDirty:
 SELECT * FROM item WHERE dirty = 1;
+

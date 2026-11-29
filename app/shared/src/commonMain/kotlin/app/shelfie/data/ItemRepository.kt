@@ -8,11 +8,12 @@ import app.shelfie.model.Item
 import app.shelfie.model.ItemDraft
 import app.shelfie.model.ItemStatus
 import app.shelfie.model.ItemWithList
-import app.shelfie.model.LogKind
 import app.shelfie.util.WallClock
 import app.shelfie.util.newId
 import app.shelfie.util.normalizeRating
 import app.shelfie.model.CatalogItem
+import app.shelfie.model.Category
+import app.shelfie.model.TimelineDates
 import app.shelfie.model.Episode
 import app.shelfie.model.Season
 import app.shelfie.model.SeasonInfo
@@ -91,7 +92,7 @@ class ItemRepository(
     fun observeSeasons(itemId: String): Flow<List<Season>> {
         val seasons = databases.observeList({ it.tvSeasonQueries.selectSeasons(itemId) }) { it }
         val episodes = databases.observeList({ it.tvSeasonQueries.selectEpisodes(itemId) }) {
-            Episode(it.id, it.season_number.toInt(), it.episode_number.toInt(), it.title, it.air_date, it.runtime?.toInt(), it.watched)
+            Episode(it.id, it.season_number.toInt(), it.episode_number.toInt(), it.title, it.air_date, it.runtime?.toInt())
         }
         return combine(seasons, episodes) { s, e ->
             val bySeason = e.groupBy { it.season }
@@ -104,7 +105,7 @@ class ItemRepository(
     /**
      * Stores a provider refresh: provider-owned fields are overwritten (metadata is merged so details never
      * lose what search knew), the user's own fields (status, rating, notes, tags, pin) are untouched, and
-     * TV seasons/episodes are upserted by number so their ids and watched flags survive.
+     * TV seasons/episodes are upserted by number so their ids stay stable.
      */
     suspend fun applyProviderDetails(id: String, result: CatalogItem) {
         val db = databases.get()
@@ -178,7 +179,10 @@ class ItemRepository(
 
     suspend fun setStatus(id: String, status: ItemStatus) = setStatus(listOf(id), status)
 
-    /** Changes status (bulk-capable) and writes one logbook entry per item that actually changed. */
+    /**
+     * Changes status (bulk-capable) and keeps the timeline dates: [TimelineDates] decides started_at and
+     * completed_at. Statuses the item's category doesn't have are skipped.
+     */
     suspend fun setStatus(ids: Collection<String>, status: ItemStatus) {
         val db = databases.get()
         val now = clock.nowMillis()
@@ -186,24 +190,33 @@ class ItemRepository(
             for (id in ids) {
                 val row = db.itemQueries.selectById(id).awaitAsOneOrNull() ?: continue
                 if (row.deleted || row.status == status.key) continue
-                val completedAt = if (status == ItemStatus.COMPLETED) now else null
-                db.itemQueries.setStatus(status = status.key, completedAt = completedAt, updatedAt = now, id = id)
-                db.log(itemId = id, listId = row.list_id, kind = LogKind.STATUS, status = status, rating = null, now = now)
+                // e.g. bulk "Watching" on a mixed list leaves wines and places as they are.
+                if (status !in Category.fromKey(row.category).statuses) continue
+                val dates = TimelineDates.after(status, TimelineDates(row.started_at, row.completed_at), now)
+                db.itemQueries.setStatus(
+                    status = status.key, startedAt = dates.startedAt, completedAt = dates.completedAt,
+                    updatedAt = now, id = id,
+                )
             }
         }
     }
 
-    /** Sets a 0.5-step rating (null clears it) and logs the change. */
+    /** Hand edits from item detail ("Started on", "Finished on"). */
+    suspend fun setStartedAt(id: String, millis: Long?) {
+        databases.get().itemQueries.setStartedAt(startedAt = millis, updatedAt = clock.nowMillis(), id = id)
+    }
+
+    suspend fun setCompletedAt(id: String, millis: Long) {
+        databases.get().itemQueries.setCompletedAt(completedAt = millis, updatedAt = clock.nowMillis(), id = id)
+    }
+
+    /** Items on the timeline: completed (with a date) and in progress, across live lists. */
+    fun observeTimeline(): Flow<List<Item>> =
+        databases.observeList({ it.itemQueries.selectTimeline() }) { it.toModel() }
+
+    /** Sets a 0.5-step rating (null clears it). */
     suspend fun setRating(id: String, rating: Double?) {
-        val db = databases.get()
-        val now = clock.nowMillis()
-        val value = normalizeRating(rating)
-        db.transaction {
-            val row = db.itemQueries.selectById(id).awaitAsOneOrNull() ?: return@transaction
-            if (row.rating == value) return@transaction
-            db.itemQueries.setRating(rating = value, updatedAt = now, id = id)
-            db.log(itemId = id, listId = row.list_id, kind = LogKind.RATING, status = null, rating = value, now = now)
-        }
+        databases.get().itemQueries.setRating(rating = normalizeRating(rating), updatedAt = clock.nowMillis(), id = id)
     }
 
     suspend fun setNotes(id: String, notes: String?) {
@@ -226,14 +239,13 @@ class ItemRepository(
         }
     }
 
-    /** Tombstones the items together with their tag links and logbook entries. */
+    /** Tombstones the items together with their tag links and TV seasons. */
     suspend fun deleteItems(ids: Collection<String>) {
         val db = databases.get()
         val now = clock.nowMillis()
         db.transaction {
             for (id in ids) {
                 db.tagQueries.softDeleteLinksForItem(updatedAt = now, itemId = id)
-                db.logEntryQueries.softDeleteForItem(updatedAt = now, itemId = id)
                 db.tvSeasonQueries.softDeleteSeasonsForItem(updatedAt = now, itemId = id)
                 db.tvSeasonQueries.softDeleteEpisodesForItem(updatedAt = now, itemId = id)
                 db.itemQueries.softDelete(updatedAt = now, id = id)
@@ -251,27 +263,6 @@ class ItemRepository(
                 if (current[id] != index.toLong()) db.itemQueries.setPosition(index.toLong(), now, id)
             }
         }
-    }
-
-    private suspend fun ShelfieDatabase.log(
-        itemId: String,
-        listId: String,
-        kind: LogKind,
-        status: ItemStatus?,
-        rating: Double?,
-        now: Long,
-    ) {
-        logEntryQueries.insert(
-            id = newId(),
-            item_id = itemId,
-            list_id = listId,
-            kind = kind.key,
-            status = status?.key,
-            rating = rating,
-            occurred_at = now,
-            created_at = now,
-            updated_at = now,
-        )
     }
 }
 

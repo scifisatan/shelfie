@@ -16,12 +16,12 @@ import androidx.navigation.toRoute
 import app.shelfie.ui.home.HomeScreen
 import app.shelfie.ui.item.ItemDetailPane
 import app.shelfie.ui.list.ListScreen
-import app.shelfie.ui.logbook.LogbookScreen
+import app.shelfie.ui.timeline.TimelineScreen
 import app.shelfie.ui.navigation.FolderRoute
 import app.shelfie.ui.navigation.HomeRoute
 import app.shelfie.ui.navigation.ItemRoute
 import app.shelfie.ui.navigation.ListRoute
-import app.shelfie.ui.navigation.LogbookRoute
+import app.shelfie.ui.navigation.TimelineRoute
 import app.shelfie.ui.navigation.SearchRoute
 import app.shelfie.ui.navigation.TagRoute
 import app.shelfie.ui.navigation.TagsRoute
@@ -56,10 +56,11 @@ fun App() {
                         selected = dest == currentTab,
                         onClick = {
                             currentTab = dest
+                            // Each tap opens the tab at its root. (Saving per-tab stacks under the shared start
+                            // destination restored the wrong tab's screens, e.g. an item under Timeline.)
                             navController.navigate(dest.route) {
-                                popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                                popUpTo(navController.graph.findStartDestination().id)
                                 launchSingleTop = true
-                                restoreState = true
                             }
                         },
                         icon = { Icon(dest.icon, contentDescription = null) },
@@ -105,7 +106,7 @@ fun App() {
                         onOpenItem = openItem,
                     )
                 }
-                composable<LogbookRoute> { LogbookScreen(onOpenItem = openItem) }
+                composable<TimelineRoute> { TimelineScreen(onOpenItem = openItem) }
             }
         }
     }

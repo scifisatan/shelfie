@@ -245,7 +245,7 @@ fun MetadataCard(rows: List<MetadataRow>) {
     }
 }
 
-/** TV structure stored locally. Episode watch toggles arrive in M3; this lists what is there. */
+/** TV structure stored locally, shown read-only. */
 @Composable
 fun SeasonsSection(seasons: List<Season>) {
     if (seasons.isEmpty()) return

@@ -88,7 +88,8 @@ import app.shelfie.model.SortMode
 import app.shelfie.ui.components.ConfirmDialog
 import app.shelfie.ui.components.EmptyState
 import app.shelfie.ui.components.ItemArtwork
-import app.shelfie.ui.components.Pill
+import app.shelfie.ui.components.StatusPill
+import app.shelfie.ui.components.statusesFor
 import app.shelfie.ui.components.RatingBar
 import app.shelfie.ui.components.TextInputDialog
 import app.shelfie.ui.components.statusLabel
@@ -196,7 +197,7 @@ private fun ItemsPane(
                 LargeFlexibleTopAppBar(
                     title = { Text(list?.name.orEmpty(), maxLines = 1, overflow = TextOverflow.Ellipsis) },
                     subtitle = {
-                        Text("${list?.type?.label.orEmpty()} · ${state.totalCount} items")
+                        Text("${list?.type?.label.orEmpty()} · ${state.totalCount} ${if (state.totalCount == 1) "item" else "items"}")
                     },
                     navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } },
                     actions = {
@@ -379,15 +380,8 @@ private fun ItemRow(
                 val meta = listOfNotNull(item.subtitle, item.year?.toString()).joinToString(" · ")
                 if (meta.isNotEmpty()) Text(meta, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Pill(
-                        item.category.statusLabel(item.status),
-                        container = when (item.status) {
-                            ItemStatus.COMPLETED -> MaterialTheme.colorScheme.tertiaryContainer
-                            ItemStatus.IN_PROGRESS -> MaterialTheme.colorScheme.secondaryContainer
-                            ItemStatus.PLANNED -> MaterialTheme.colorScheme.surfaceContainerHighest
-                        },
-                    )
-                    if (item.status == ItemStatus.COMPLETED && item.rating != null) {
+                    StatusPill(item.category, item.status)
+                    if (item.rating != null) {
                         RatingBar(item.rating, starSize = 14.dp)
                     }
                     if (tagNames.isNotEmpty()) {
@@ -456,7 +450,7 @@ private fun SelectionTopBar(
             Box {
                 IconButton(onClick = { statusMenu = true }) { Icon(Icons.Filled.CheckCircle, "Set status") }
                 DropdownMenu(expanded = statusMenu, onDismissRequest = { statusMenu = false }) {
-                    ItemStatus.entries.forEach { status ->
+                    statusesFor(category).forEach { status ->
                         DropdownMenuItem(
                             text = { Text(statusLabel(category, status)) },
                             onClick = { statusMenu = false; onStatus(status) },
@@ -524,7 +518,7 @@ private fun FilterSheet(state: ListUiState, category: Category?, viewModel: List
             Text("Filter", style = MaterialTheme.typography.headlineSmall)
             Text("Status", style = MaterialTheme.typography.titleSmall)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                ItemStatus.entries.forEach { status ->
+                statusesFor(category).forEach { status ->
                     val selected = status in state.filter.statuses
                     FilterChip(
                         selected = selected,

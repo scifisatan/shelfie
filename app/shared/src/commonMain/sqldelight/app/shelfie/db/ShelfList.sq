@@ -20,7 +20,8 @@ CREATE INDEX shelf_list_folder ON shelf_list(folder_id);
 selectAllWithCounts:
 SELECT shelf_list.*,
     (SELECT COUNT(*) FROM item WHERE item.list_id = shelf_list.id AND item.deleted = 0) AS item_count,
-    (SELECT COUNT(*) FROM item WHERE item.list_id = shelf_list.id AND item.deleted = 0 AND item.status = 'completed') AS completed_count
+    (SELECT COUNT(*) FROM item WHERE item.list_id = shelf_list.id AND item.deleted = 0 AND item.status = 'completed') AS completed_count,
+    (SELECT COUNT(*) FROM item WHERE item.list_id = shelf_list.id AND item.deleted = 0 AND item.status = 'dropped') AS dropped_count
 FROM shelf_list
 WHERE shelf_list.deleted = 0
 ORDER BY shelf_list.position, shelf_list.created_at;

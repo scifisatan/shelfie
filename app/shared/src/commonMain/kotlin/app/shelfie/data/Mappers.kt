@@ -7,7 +7,6 @@ import app.cash.sqldelight.coroutines.mapToOneOrNull
 import app.shelfie.data.db.DatabaseProvider
 import app.shelfie.db.Search
 import app.shelfie.db.SelectItemsForTag
-import app.shelfie.db.SelectRecent
 import app.shelfie.db.ShelfieDatabase
 import app.shelfie.model.Category
 import app.shelfie.model.Folder
@@ -17,8 +16,6 @@ import app.shelfie.model.ItemMetadata
 import app.shelfie.data.remote.apiJson
 import app.shelfie.model.ItemWithList
 import app.shelfie.model.ListType
-import app.shelfie.model.LogEntry
-import app.shelfie.model.LogKind
 import app.shelfie.model.ShelfList
 import app.shelfie.model.SortMode
 import app.shelfie.model.Tag
@@ -60,6 +57,7 @@ internal fun ListRow.toModel() = ShelfList(
     position = position,
     itemCount = item_count,
     completedCount = completed_count,
+    droppedCount = dropped_count,
 )
 
 internal fun ItemRow.toModel() = Item(
@@ -68,6 +66,7 @@ internal fun ItemRow.toModel() = Item(
     status = ItemStatus.fromKey(status), rating = rating, notes = notes, pinned = pinned, position = position,
     completedAt = completed_at, lastInteractionAt = last_interaction_at, createdAt = created_at, updatedAt = updated_at,
     description = description, metadata = metadata?.let(::decodeMetadata), detailsFetchedAt = details_fetched_at,
+    startedAt = started_at,
 )
 
 internal fun encodeMetadata(metadata: ItemMetadata): String =
@@ -81,7 +80,7 @@ internal fun Search.toModel() = ItemWithList(
     ItemRow(
         id, list_id, category, title, subtitle, year, image_url, link, external_id, source, status, rating, notes,
         pinned, position, completed_at, last_interaction_at, created_at, updated_at, deleted, dirty,
-        description, metadata, details_fetched_at,
+        description, metadata, details_fetched_at, started_at,
     ).toModel(),
     list_name,
 )
@@ -90,23 +89,10 @@ internal fun SelectItemsForTag.toModel() = ItemWithList(
     ItemRow(
         id, list_id, category, title, subtitle, year, image_url, link, external_id, source, status, rating, notes,
         pinned, position, completed_at, last_interaction_at, created_at, updated_at, deleted, dirty,
-        description, metadata, details_fetched_at,
+        description, metadata, details_fetched_at, started_at,
     ).toModel(),
     list_name,
 )
 
 internal fun TagRow.toModel() = Tag(id = id, name = name, color = color, itemCount = item_count)
 internal fun TagEntity.toModel() = Tag(id = id, name = name, color = color)
-
-internal fun SelectRecent.toModel() = LogEntry(
-    id = id,
-    itemId = item_id,
-    listId = list_id,
-    kind = LogKind.fromKey(kind),
-    status = status?.let(ItemStatus::fromKey),
-    rating = rating,
-    occurredAt = occurred_at,
-    itemTitle = item_title,
-    itemCategory = Category.fromKey(item_category),
-    itemImageUrl = item_image_url,
-)

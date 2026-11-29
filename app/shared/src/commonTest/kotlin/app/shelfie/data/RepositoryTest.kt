@@ -8,7 +8,6 @@ import app.shelfie.model.ItemFilter
 import app.shelfie.model.ItemOrdering
 import app.shelfie.model.ItemStatus
 import app.shelfie.model.ListType
-import app.shelfie.model.LogKind
 import app.shelfie.model.SortMode
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
@@ -84,25 +83,47 @@ class RepositoryTest {
     }
 
     @Test
-    fun statusAndRatingWriteLogEntries() = withEnv {
+    fun statusChangesKeepTimelineDates() = withEnv {
         val list = lists.createList("Films", ListType.Single(Category.MOVIES))
         val id = items.addItem(list, ItemDraft("Perfect Days", Category.MOVIES))
+        suspend fun item() = items.observeItem(id).first()!!
 
+        clock.now = 10_000
         items.setStatus(id, ItemStatus.IN_PROGRESS)
+        assertEquals(10_000, item().startedAt)
+        assertNull(item().completedAt)
+
+        clock.now = 20_000
         items.setStatus(id, ItemStatus.COMPLETED)
+        assertEquals(10_000, item().startedAt) // first start is kept
+        assertEquals(20_000, item().completedAt)
         items.setStatus(id, ItemStatus.COMPLETED) // no-op: unchanged
+        assertEquals(20_000, item().completedAt)
+
+        clock.now = 30_000
+        items.setStatus(id, ItemStatus.IN_PROGRESS) // reopened: off the finished part of the timeline
+        assertNull(item().completedAt)
+        assertEquals(10_000, item().startedAt)
+
+        clock.now = 40_000
+        items.setStatus(id, ItemStatus.COMPLETED) // re-completion overwrites
+        assertEquals(40_000, item().completedAt)
         items.setRating(id, 4.4) // rounds to 4.5
+        assertEquals(4.5, item().rating)
 
-        val item = items.observeItem(id).first()!!
-        assertEquals(ItemStatus.COMPLETED, item.status)
-        assertEquals(4.5, item.rating)
-        assertTrue(item.completedAt != null)
+        items.setStatus(id, ItemStatus.DROPPED)
+        assertNull(item().completedAt)
+        assertEquals(10_000, item().startedAt)
+        assertTrue(items.observeTimeline().first().isEmpty()) // dropped items aren't on the timeline
 
-        val log = logbook.observeRecent().first()
-        assertEquals(3, log.size)
-        assertEquals(LogKind.RATING, log.first().kind)
-        assertEquals(listOf(ItemStatus.COMPLETED, ItemStatus.IN_PROGRESS), log.drop(1).map { it.status })
-        assertTrue(db().logEntryQueries.selectForItem(id).awaitAsList().all { it.dirty })
+        // Hand edits from item detail.
+        items.setStatus(id, ItemStatus.COMPLETED)
+        items.setCompletedAt(id, 5_000)
+        items.setStartedAt(id, 1_000)
+        assertEquals(5_000, item().completedAt)
+        assertEquals(1_000, item().startedAt)
+        assertTrue(db().itemQueries.selectById(id).awaitAsOne().dirty)
+        assertEquals(listOf(id), items.observeTimeline().first().map { it.id })
     }
 
     @Test
@@ -175,4 +196,34 @@ class RepositoryTest {
         lists.setSort(list, SortMode.RATING)
         assertEquals(SortMode.RATING, lists.observeList(list).first()!!.sort)
     }
+
+    @Test
+    fun listCountsLeaveDroppedOutOfProgress() = withEnv {
+        val list = lists.createList("Shows", ListType.Single(Category.TV))
+        val ids = listOf("Severance", "Lost", "Dark", "Fargo").map { items.addItem(list, ItemDraft(it, Category.TV)) }
+        items.setStatus(ids[0], ItemStatus.COMPLETED)
+        items.setStatus(ids[1], ItemStatus.DROPPED)
+        items.setStatus(ids[2], ItemStatus.IN_PROGRESS)
+
+        val counts = lists.observeList(list).first()!!
+        assertEquals(4L, counts.itemCount)
+        assertEquals(1L, counts.completedCount)
+        assertEquals(1L, counts.droppedCount)
+        assertEquals(1f / 3f, counts.progress)
+
+        // Dropping doesn't set a completion time.
+        assertNull(items.observeItem(ids[1]).first()!!.completedAt)
+    }
+
+    @Test
+    fun statusesACategoryDoesNotHaveAreIgnored() = withEnv {
+        val list = lists.createList("Mixed", ListType.Mixed)
+        val wine = items.addItem(list, ItemDraft("Barolo", Category.WINES))
+        val film = items.addItem(list, ItemDraft("Arrival", Category.MOVIES))
+
+        items.setStatus(listOf(wine, film), ItemStatus.DROPPED) // bulk change on a mixed list
+        assertEquals(ItemStatus.PLANNED, items.observeItem(wine).first()!!.status)
+        assertEquals(ItemStatus.DROPPED, items.observeItem(film).first()!!.status)
+    }
+
 }

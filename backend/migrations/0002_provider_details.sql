@@ -1,4 +1,4 @@
--- Mirrors the app's schema 2 (M2): provider details on items, TV seasons and episodes.
+-- Mirrors the app's schema 2 (M2): provider details on items, TV seasons and episodes (display only).
 ALTER TABLE item ADD COLUMN description TEXT;
 ALTER TABLE item ADD COLUMN metadata TEXT;
 ALTER TABLE item ADD COLUMN details_fetched_at INTEGER;
@@ -27,8 +27,6 @@ CREATE TABLE tv_episode (
     title TEXT,
     air_date TEXT,
     runtime INTEGER,
-    watched INTEGER NOT NULL DEFAULT 0,
-    watched_at INTEGER,
     created_at INTEGER NOT NULL,
     updated_at INTEGER NOT NULL,
     deleted INTEGER NOT NULL DEFAULT 0,

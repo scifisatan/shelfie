@@ -6,10 +6,19 @@ import { z } from "zod";
  */
 export const CATEGORIES = [
   "movies", "tv", "books", "games", "board_games", "anime", "manga",
-  "podcasts", "albums", "wines", "beers", "links", "todos", "places",
+  "podcasts", "albums", "wines", "beers", "links", "places",
 ] as const;
 export const Category = z.enum(CATEGORIES);
 export type Category = z.infer<typeof Category>;
+
+/**
+ * Item status, stored as these keys (app: ItemStatus). Every category has planned and completed;
+ * in_progress and dropped only exist for categories with an in-between state (not wines, beers,
+ * links or places). Labels are per category on the client ("Not started" / "Watching" / "Watched").
+ */
+export const ITEM_STATUSES = ["planned", "in_progress", "completed", "dropped"] as const;
+export const ItemStatus = z.enum(ITEM_STATUSES);
+export type ItemStatus = z.infer<typeof ItemStatus>;
 
 export const ItemMetadata = z.object({
   runtimeMinutes: z.number().int().optional(),

@@ -1,6 +1,7 @@
 package app.shelfie.ui.components
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -65,7 +66,6 @@ fun CategoryBadge(type: ListType, modifier: Modifier = Modifier, size: Dp = 48.d
             Category.WINES -> MaterialShapes.Arch
             Category.BEERS -> MaterialShapes.Bun
             Category.LINKS -> MaterialShapes.Ghostish
-            Category.TODOS -> MaterialShapes.Cookie4Sided
             Category.PLACES -> MaterialShapes.Pentagon
         }
     }
@@ -102,12 +102,12 @@ fun ItemArtwork(imageUrl: String?, category: Category, modifier: Modifier = Modi
     }
 }
 
+/** [category]'s label for [status]; mixed lists (null category) use the generic labels. */
 fun statusLabel(category: Category?, status: ItemStatus): String =
-    category?.statusLabel(status) ?: when (status) {
-        ItemStatus.PLANNED -> "Planned"
-        ItemStatus.IN_PROGRESS -> "In progress"
-        ItemStatus.COMPLETED -> "Completed"
-    }
+    category?.statusLabel(status) ?: status.genericLabel
+
+/** Statuses to offer for [category]; mixed lists offer all three. */
+fun statusesFor(category: Category?): List<ItemStatus> = category?.statuses ?: ItemStatus.entries
 
 fun ratingText(rating: Double): String =
     if (rating % 1.0 == 0.0) rating.toInt().toString() else rating.toString()
@@ -235,14 +235,38 @@ fun ConfirmDialog(
 
 /** Small tonal pill used for status / metadata. */
 @Composable
-fun Pill(text: String, modifier: Modifier = Modifier, container: Color = MaterialTheme.colorScheme.secondaryContainer) {
+fun Pill(
+    text: String,
+    modifier: Modifier = Modifier,
+    container: Color = MaterialTheme.colorScheme.secondaryContainer,
+    content: Color = MaterialTheme.colorScheme.onSecondaryContainer,
+    border: Color? = null,
+) {
+    val shape = RoundedCornerShape(50)
     Text(
         text,
         style = MaterialTheme.typography.labelMedium,
-        color = MaterialTheme.colorScheme.onSecondaryContainer,
+        color = content,
         modifier = modifier
-            .clip(RoundedCornerShape(50))
+            .clip(shape)
             .background(container)
+            .then(if (border != null) Modifier.border(1.dp, border, shape) else Modifier)
             .padding(horizontal = 8.dp, vertical = 2.dp),
     )
+}
+
+/** Status chip with the category's label. Dropped is outlined, not filled: distinct but quiet. */
+@Composable
+fun StatusPill(category: Category?, status: ItemStatus, modifier: Modifier = Modifier) {
+    val scheme = MaterialTheme.colorScheme
+    if (status == ItemStatus.DROPPED) {
+        Pill(statusLabel(category, status), modifier, Color.Transparent, scheme.error.copy(alpha = 0.85f), border = scheme.error.copy(alpha = 0.45f))
+        return
+    }
+    val (container, content) = when (status) {
+        ItemStatus.COMPLETED -> scheme.tertiaryContainer to scheme.onTertiaryContainer
+        ItemStatus.IN_PROGRESS -> scheme.secondaryContainer to scheme.onSecondaryContainer
+        else -> scheme.surfaceContainerHighest to scheme.onSurfaceVariant
+    }
+    Pill(statusLabel(category, status), modifier, container, content)
 }

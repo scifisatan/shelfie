@@ -13,7 +13,7 @@ export const PROVIDERS: Provider[] = [tmdb, tvMaze, openLibrary, aniList, iTunes
 
 /**
  * BoardGameGeek's XML API2 now requires a registered app and a Bearer token (unauthenticated requests
- * get 401, checked November 2026), so board games are manual for now, like wines, beers, links and to-dos.
+ * get 401, checked November 2026), so board games are manual for now, like wines, beers and links.
  */
 const NOTES: Partial<Record<Category, string>> = {
   board_games: "BoardGameGeek search needs a registered API token, coming later. Add board games manually.",

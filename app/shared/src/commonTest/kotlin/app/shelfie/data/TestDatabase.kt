@@ -18,5 +18,4 @@ class TestEnv(driver: SqlDriver, val clock: FakeClock = FakeClock()) {
     val lists = ListRepository(databases, clock)
     val items = ItemRepository(databases, clock)
     val tags = TagRepository(databases, clock)
-    val logbook = LogbookRepository(databases)
 }
