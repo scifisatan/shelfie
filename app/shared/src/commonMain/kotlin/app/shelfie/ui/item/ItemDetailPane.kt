@@ -85,6 +85,7 @@ fun ItemDetailPane(
     var editing by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
     var sharing by remember { mutableStateOf(false) }
+    val canShareImage = app.shelfie.ui.platform.rememberImageSharer() != null
     var newTag by remember { mutableStateOf(false) }
     val item = state.item
 
@@ -106,7 +107,7 @@ fun ItemDetailPane(
                                 contentDescription = if (item.pinned) "Unpin" else "Pin",
                             )
                         }
-                        IconButton(onClick = { sharing = true }) { Icon(Icons.Filled.Share, "Share as image") }
+                        if (canShareImage) IconButton(onClick = { sharing = true }) { Icon(Icons.Filled.Share, "Share as image") }
                         IconButton(onClick = { editing = true }) { Icon(Icons.Filled.Edit, "Edit") }
                         IconButton(onClick = { confirmDelete = true }) { Icon(Icons.Filled.Delete, "Delete") }
                     }

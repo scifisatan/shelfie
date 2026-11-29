@@ -17,6 +17,7 @@ import io.ktor.client.request.delete
 import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.request.post
+import io.ktor.client.request.put
 import io.ktor.client.request.setBody
 import io.ktor.client.statement.HttpResponse
 import io.ktor.client.statement.bodyAsText
@@ -78,6 +79,15 @@ class AccountApi(private val client: HttpClient, private val config: ApiConfig, 
         call(PublicListDto.serializer()) { client.post("$base/v1/public-lists") { auth(); json(PublishRequest.serializer(), body) } }
     suspend fun unpublishList(listId: String) {
         call(Ok.serializer()) { client.delete("$base/v1/public-lists/${listId.encodeURLPathPart()}") { auth() } }
+    }
+    suspend fun uploadPublicListCard(listId: String, jpeg: ByteArray) {
+        call(Ok.serializer()) {
+            client.put("$base/v1/public-lists/${listId.encodeURLPathPart()}/og") {
+                auth()
+                contentType(ContentType.Image.JPEG)
+                setBody(jpeg)
+            }
+        }
     }
     suspend fun myPublicLists(): List<PublicListDto> =
         call(PublicListsResponse.serializer()) { client.get("$base/v1/public-lists") { auth() } }.lists

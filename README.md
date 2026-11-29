@@ -165,7 +165,8 @@ Routes (all Zod-validated, JSON, CORS for GET):
 - `POST /v1/public-lists { listId, showNotes, showRatings, showStatuses }` publishes a synced list (or updates
   its options) and returns `{ listId, slug, url, options }`; `GET /v1/public-lists` lists mine;
   `DELETE /v1/public-lists/:listId` makes it private again (signed in)
-- `GET /l/:slug` the public page (server-rendered HTML, see "Public lists")
+- `PUT /v1/public-lists/:listId/og` uploads the list's preview card (JPEG/PNG, max 500 KB; owner only, list must be published)
+- `GET /l/:slug` the public page (server-rendered HTML, see "Public lists"); `GET /l/:slug/og.jpg` its preview card
 - `POST /v1/sync { cursor, changes }` returns `{ changes, cursor, hasMore, accepted }` (see below)
 - Everything else is served from the built web app (Workers static assets, SPA fallback). Build it
   first with `./gradlew :webApp:wasmJsBrowserDistribution` so `wrangler dev` serves the UI too.
@@ -262,9 +263,9 @@ account with "keep data" merges this device's lists into that account.
   caches or TV seasons). Restore merges by id: missing rows are added, rows edited later in the
   backup replace older ones, nothing is removed. Restored rows sync if signed in. Android uses the
   system file picker; the web downloads/uploads the file.
-- **Share as image:** a list's ⋮ menu → "Share as image", or the share icon on an item. A card with
-  covers, title and counts is previewed, then rendered to PNG: Android opens the share sheet (via a
-  FileProvider over the cache folder), the web downloads the PNG.
+- **Share as image (Android):** a list's ⋮ menu → "Share as image", or the share icon on an item. A card
+  with covers, title and counts is previewed, then rendered to PNG and shared via the share sheet (a
+  FileProvider over the cache folder). Not offered on the web.
 
 **Status.** All of M5 compiles (Android APK, web bundle, backend typecheck) but was not run or tested.
 Not checked: the iOS targets. Known gaps: the lock doesn't hide the app's thumbnail in Recents; link
@@ -295,14 +296,26 @@ private takes effect immediately, and option changes skip the cache. Pages carry
 `<meta name="robots" content="noindex">` and `X-Robots-Tag: noindex`: remove both in
 `backend/src/publicLists.ts` / `index.ts` to let search engines index public lists.
 
-Deleting the account deletes its public links. Data: D1 table `public_list` (migration `0005`).
+**Preview card (og:image).** Chat apps show a 1200×630 card with the list title, "by <first name> on
+Shelfie", the item count and a fan of up to five covers. The Workers Free plan's 10 ms CPU limit rules
+out rendering images on the Worker, so the app draws it (`ui/share/OgCardRenderer.kt`, an offscreen
+Compose canvas, Android and web) and uploads a ~100 KB JPEG on publish and a few seconds after the
+list's title or items change. The Worker stores it in D1 (`public_list_og`, migration `0006`) and serves
+it at `/l/<slug>/og.jpg`; the page links it as `?v=<updated_at>` so chat apps fetch the new one. Before a
+card exists, the first item's cover is used. This is the only image we store: our own generated card,
+never item covers.
+
+"Share as image" is mobile-only (hidden on the web).
+
+Deleting the account deletes its public links and cards. Data: D1 tables `public_list` (migration
+`0005`) and `public_list_og` (`0006`).
 
 **Status.** Compiles (Android APK, web bundle, backend typecheck); not run or tested.
 
 **To ship it** (backend changed, new migration), from `backend/`:
 
 ```
-npx wrangler d1 migrations apply shelfie --remote   # applies 0005_public_list.sql (and 0004 if missing)
+npx wrangler d1 migrations apply shelfie --remote   # applies pending migrations (0006_public_list_og.sql)
 npx wrangler deploy                                 # also picks up the /l/* route in wrangler.toml
 ```
 

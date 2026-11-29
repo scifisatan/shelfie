@@ -181,6 +181,7 @@ export async function deleteAccount(db: D1Database, userId: string): Promise<voi
   await db.batch([
     ...TABLE_NAMES.map((t) => db.prepare(`DELETE FROM ${t} WHERE user_id = ?`).bind(userId)),
     db.prepare("DELETE FROM public_list WHERE user_id = ?").bind(userId),
+    db.prepare("DELETE FROM public_list_og WHERE user_id = ?").bind(userId),
     db.prepare("DELETE FROM sync_state WHERE user_id = ?").bind(userId),
     db.prepare("DELETE FROM auth_session WHERE user_id = ?").bind(userId),
     db.prepare("DELETE FROM app_user WHERE id = ?").bind(userId),

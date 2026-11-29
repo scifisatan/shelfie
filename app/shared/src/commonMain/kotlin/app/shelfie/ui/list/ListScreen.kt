@@ -180,6 +180,7 @@ private fun ItemsPane(
     val state by viewModel.state.collectAsStateWithLifecycle()
     var dialog by remember { mutableStateOf<ListDialog?>(null) }
     val publicLists = koinInject<PublicListRepository>()
+    val canShareImage = app.shelfie.ui.platform.rememberImageSharer() != null
     val published by remember(listId) { publicLists.observe().map { listId in it } }.collectAsState(false)
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     val list = state.list
@@ -219,7 +220,7 @@ private fun ItemsPane(
                         IconButton(onClick = { dialog = ListDialog.Filters }) {
                             Icon(Icons.Filled.FilterList, "Filter")
                         }
-                        ListOverflow(onSelect = viewModel::startSelection, onPublish = { dialog = ListDialog.Publish }, onShare = { dialog = ListDialog.ShareImage }, onRename = { dialog = ListDialog.Rename }, onDelete = { dialog = ListDialog.Delete })
+                        ListOverflow(onSelect = viewModel::startSelection, onPublish = { dialog = ListDialog.Publish }, onShare = if (canShareImage) ({ dialog = ListDialog.ShareImage }) else null, onRename = { dialog = ListDialog.Rename }, onDelete = { dialog = ListDialog.Delete })
                     },
                     scrollBehavior = scrollBehavior,
                 )
@@ -448,14 +449,14 @@ private fun SortMenu(current: SortMode, onSort: (SortMode) -> Unit) {
 }
 
 @Composable
-private fun ListOverflow(onSelect: () -> Unit, onPublish: () -> Unit, onShare: () -> Unit, onRename: () -> Unit, onDelete: () -> Unit) {
+private fun ListOverflow(onSelect: () -> Unit, onPublish: () -> Unit, onShare: (() -> Unit)?, onRename: () -> Unit, onDelete: () -> Unit) {
     var open by remember { mutableStateOf(false) }
     Box {
         IconButton(onClick = { open = true }) { Icon(Icons.Filled.MoreVert, "More") }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             DropdownMenuItem(text = { Text("Select items") }, onClick = { open = false; onSelect() })
             DropdownMenuItem(text = { Text("Publish to web") }, onClick = { open = false; onPublish() })
-            DropdownMenuItem(text = { Text("Share as image") }, onClick = { open = false; onShare() })
+            if (onShare != null) DropdownMenuItem(text = { Text("Share as image") }, onClick = { open = false; onShare() })
             DropdownMenuItem(text = { Text("Rename list") }, onClick = { open = false; onRename() })
             DropdownMenuItem(text = { Text("Delete list") }, onClick = { open = false; onDelete() })
         }

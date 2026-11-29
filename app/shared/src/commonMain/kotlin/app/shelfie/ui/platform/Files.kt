@@ -14,7 +14,7 @@ expect fun rememberFileSaver(mimeType: String, onDone: (error: String?) -> Unit)
 @Composable
 expect fun rememberTextFilePicker(onPicked: (text: String?) -> Unit): ((mimeTypes: List<String>) -> Unit)?
 
-/** Shares a PNG: Android opens the share sheet; the web downloads it. Null where unsupported. */
+/** Shares a PNG through the share sheet (Android). Null where unsupported (web, iOS): the UI hides the action. */
 @Composable
 expect fun rememberImageSharer(): ((fileName: String, png: ByteArray, text: String) -> Unit)?
 
@@ -26,3 +26,8 @@ expect val appLockSupported: Boolean
 /** Shares a link: Android's share sheet, the Web Share API where the browser has it. Null where unsupported. */
 @Composable
 expect fun rememberTextSharer(): ((text: String, title: String) -> Unit)?
+
+expect fun ImageBitmap.encodeJpeg(quality: Int): ByteArray
+
+/** Requests decoded into normal (software) bitmaps, so they can be drawn into an offscreen canvas. */
+expect fun coil3.request.ImageRequest.Builder.softwareBitmaps(): coil3.request.ImageRequest.Builder

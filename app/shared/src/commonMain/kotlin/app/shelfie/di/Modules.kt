@@ -49,7 +49,8 @@ val dataModule = module {
     single { SyncEngine(get(), get<AccountApi>(), get()) }
     single { AccountRepository(get(), get(), get(), get()) }
     single { app.shelfie.data.backup.BackupService(get(), get()) }
-    single { app.shelfie.data.account.PublicListRepository(get(), get(), get()) }
+    single { app.shelfie.ui.share.OgCardRenderer() }
+    single { app.shelfie.data.account.PublicListRepository(get(), get(), get(), get(), get()) }
 }
 
 val viewModelModule = module {

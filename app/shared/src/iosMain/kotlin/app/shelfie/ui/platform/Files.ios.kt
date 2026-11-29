@@ -23,3 +23,8 @@ actual val appLockSupported: Boolean = false
 
 @Composable
 actual fun rememberTextSharer(): ((String, String) -> Unit)? = null
+
+actual fun ImageBitmap.encodeJpeg(quality: Int): ByteArray =
+    Image.makeFromBitmap(asSkiaBitmap()).encodeToData(EncodedImageFormat.JPEG, quality)!!.bytes
+
+actual fun coil3.request.ImageRequest.Builder.softwareBitmaps(): coil3.request.ImageRequest.Builder = this

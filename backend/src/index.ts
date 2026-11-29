@@ -14,7 +14,7 @@ import { createContext, ProviderError } from "./providers/types";
 import { ItemParams, ItemQuery, SearchQuery, type SearchResponse } from "./schema";
 import { fetchPreview, PreviewError } from "./preview";
 import {
-  myPublicLists, publicListBySlug, publicListItems, publish, PublishBody, PublishError, renderNotFound, renderPublicList,
+  MAX_OG_BYTES, imageType, ogImage, saveOgImage, myPublicLists, publicListBySlug, publicListItems, publish, PublishBody, PublishError, renderNotFound, renderPublicList,
   unpublish, type PublicListInfo,
 } from "./publicLists";
 
@@ -317,6 +317,18 @@ app.get("/v1/public-lists", async (c) =>
   c.json({ lists: (await myPublicLists(c.env.DB, c.get("user").id)).map((p) => withUrl(c, p)) }),
 );
 
+/** The app uploads the list's preview card (JPEG/PNG, max 500 KB). Owner only; the list must be published. */
+app.put("/v1/public-lists/:listId/og", async (c) => {
+  const length = Number(c.req.header("Content-Length") ?? "0");
+  if (length > MAX_OG_BYTES) return c.json({ error: "payload_too_large" }, 413);
+  const bytes = new Uint8Array(await c.req.arrayBuffer());
+  if (bytes.length > MAX_OG_BYTES) return c.json({ error: "payload_too_large" }, 413);
+  const type = imageType(bytes);
+  if (!type) return c.json({ error: "unsupported_image" }, 415);
+  const ok = await saveOgImage(c.env.DB, c.get("user").id, c.req.param("listId"), bytes, type);
+  return ok ? c.json({ ok: true }) : c.json({ error: "not_published" }, 404);
+});
+
 app.delete("/v1/public-lists/:listId", async (c) => {
   await unpublish(c.env.DB, c.get("user").id, c.req.param("listId"));
   return c.json({ ok: true });
@@ -327,6 +339,26 @@ app.delete("/v1/public-lists/:listId", async (c) => {
  * unpublished link stops working at once); the rendered page is cached for 60 s at the edge, keyed by
  * the publish row's updated_at so option changes show immediately.
  */
+/** The preview card. URLs carry ?v=<updated_at>, so it's cached for a long time. Falls back to the first cover. */
+app.get("/l/:slug/:file{og\\.(?:jpg|png)}", async (c) => {
+  const list = await publicListBySlug(c.env.DB, c.req.param("slug"));
+  if (!list) return c.json({ error: "not_found" }, 404);
+  const edge = typeof caches !== "undefined" ? caches.default : undefined;
+  const key = new Request(`https://public.shelfie.internal/${c.req.param("slug")}/og/${list.og_updated_at ?? 0}`);
+  const hit = await edge?.match(key);
+  if (hit) return new Response(hit.body, hit);
+  const card = await ogImage(c.env.DB, list);
+  if (!card) {
+    const cover = (await publicListItems(c.env.DB, list)).find((i) => i.image_url?.startsWith("https://"))?.image_url;
+    return cover ? c.redirect(cover, 302) : c.json({ error: "not_found" }, 404);
+  }
+  const res = new Response(card.bytes, {
+    headers: { "Content-Type": card.type, "Cache-Control": "public, max-age=86400", "X-Robots-Tag": "noindex" },
+  });
+  if (edge) c.executionCtx.waitUntil(edge.put(key, res.clone()));
+  return res;
+});
+
 app.get("/l/:slug", async (c) => {
   const origin = new URL(c.req.url).origin;
   const html = (body: string, status: 200 | 404, maxAge: number) =>
@@ -344,7 +376,7 @@ app.get("/l/:slug", async (c) => {
   if (!list) return html(renderNotFound(origin, c.env.APP_NAME), 404, 60);
 
   const edge = typeof caches !== "undefined" ? caches.default : undefined;
-  const key = new Request(`https://public.shelfie.internal/${c.req.param("slug")}/${list.updated_at}`);
+  const key = new Request(`https://public.shelfie.internal/${c.req.param("slug")}/${list.updated_at}/${list.og_updated_at ?? 0}`);
   const hit = await edge?.match(key);
   if (hit) return new Response(hit.body, hit);
   const items = await publicListItems(c.env.DB, list);

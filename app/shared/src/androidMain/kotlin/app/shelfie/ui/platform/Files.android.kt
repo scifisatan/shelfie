@@ -1,6 +1,7 @@
 package app.shelfie.ui.platform
 
 import android.content.Intent
+import coil3.request.allowHardware
 import android.graphics.Bitmap
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -82,3 +83,9 @@ actual fun rememberTextSharer(): ((String, String) -> Unit)? {
         }
     }
 }
+
+actual fun ImageBitmap.encodeJpeg(quality: Int): ByteArray =
+    ByteArrayOutputStream().also { asAndroidBitmap().compress(Bitmap.CompressFormat.JPEG, quality, it) }.toByteArray()
+
+actual fun coil3.request.ImageRequest.Builder.softwareBitmaps(): coil3.request.ImageRequest.Builder =
+    allowHardware(false)

@@ -65,9 +65,9 @@ actual fun rememberTextFilePicker(onPicked: (text: String?) -> Unit): ((List<Str
         }
     }
 
+/** "Share as image" is mobile-only. */
 @Composable
-actual fun rememberImageSharer(): ((String, ByteArray, String) -> Unit)? =
-    remember { { name: String, png: ByteArray, _: String -> download(name, "image/png", png) } }
+actual fun rememberImageSharer(): ((String, ByteArray, String) -> Unit)? = null
 
 actual fun ImageBitmap.encodePng(): ByteArray =
     Image.makeFromBitmap(asSkiaBitmap()).encodeToData(EncodedImageFormat.PNG)!!.bytes
@@ -80,3 +80,8 @@ private fun webShare(url: String, title: String): Unit = js("{ navigator.share({
 @Composable
 actual fun rememberTextSharer(): ((String, String) -> Unit)? =
     remember { if (canWebShare()) { text: String, title: String -> webShare(text, title) } else null }
+
+actual fun ImageBitmap.encodeJpeg(quality: Int): ByteArray =
+    Image.makeFromBitmap(asSkiaBitmap()).encodeToData(EncodedImageFormat.JPEG, quality)!!.bytes
+
+actual fun coil3.request.ImageRequest.Builder.softwareBitmaps(): coil3.request.ImageRequest.Builder = this

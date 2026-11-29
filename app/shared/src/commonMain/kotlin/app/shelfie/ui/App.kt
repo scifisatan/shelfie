@@ -49,6 +49,13 @@ fun App() {
     }
 
     val account = koinInject<AccountRepository>()
+    // The public-list preview card is drawn on the device; give its renderer a context and fonts.
+    val cardRenderer = koinInject<app.shelfie.ui.share.OgCardRenderer>()
+    val platformContext = coil3.compose.LocalPlatformContext.current
+    val fonts = androidx.compose.ui.platform.LocalFontFamilyResolver.current
+    androidx.compose.runtime.LaunchedEffect(Unit) { cardRenderer.attach(platformContext, fonts) }
+    // Created eagerly so published lists keep their preview cards current in the background.
+    koinInject<app.shelfie.data.account.PublicListRepository>()
     // App start and every return to the foreground: check the session and sync.
     LifecycleResumeEffect(Unit) {
         account.refresh()

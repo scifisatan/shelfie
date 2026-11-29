@@ -58,7 +58,45 @@ export async function publish(db: D1Database, userId: string, body: z.infer<type
 }
 
 export async function unpublish(db: D1Database, userId: string, listId: string, now = Date.now()): Promise<void> {
-  await db.prepare("UPDATE public_list SET revoked = 1, updated_at = ? WHERE user_id = ? AND list_id = ?").bind(now, userId, listId).run();
+  await db.batch([
+    db.prepare("UPDATE public_list SET revoked = 1, updated_at = ? WHERE user_id = ? AND list_id = ?").bind(now, userId, listId),
+    db.prepare("DELETE FROM public_list_og WHERE user_id = ? AND list_id = ?").bind(userId, listId),
+  ]);
+}
+
+// ---- preview card (og:image), rendered by the app ----
+
+export const MAX_OG_BYTES = 500 * 1024;
+
+/** JPEG or PNG by magic bytes, whatever the Content-Type says. */
+export function imageType(bytes: Uint8Array): "image/jpeg" | "image/png" | null {
+  if (bytes.length > 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return "image/jpeg";
+  if (bytes.length > 8 && bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47) return "image/png";
+  return null;
+}
+
+/** Stores the card for a published list of [userId]. False if the list isn't published. */
+export async function saveOgImage(db: D1Database, userId: string, listId: string, bytes: Uint8Array, type: string, now = Date.now()): Promise<boolean> {
+  const pub = await db.prepare("SELECT 1 AS ok FROM public_list WHERE user_id = ? AND list_id = ? AND revoked = 0").bind(userId, listId).first();
+  if (!pub) return false;
+  await db
+    .prepare(
+      `INSERT INTO public_list_og (user_id, list_id, content_type, bytes, updated_at) VALUES (?, ?, ?, ?, ?)
+       ON CONFLICT(user_id, list_id) DO UPDATE SET content_type = excluded.content_type, bytes = excluded.bytes, updated_at = excluded.updated_at`,
+    )
+    .bind(userId, listId, type, bytes, now)
+    .run();
+  return true;
+}
+
+export async function ogImage(db: D1Database, list: PageList): Promise<{ type: string; bytes: Uint8Array } | null> {
+  const row = await db
+    .prepare("SELECT content_type, bytes FROM public_list_og WHERE user_id = ? AND list_id = ?")
+    .bind(list.user_id, list.list_id)
+    .first<{ content_type: string; bytes: ArrayBuffer | number[] }>();
+  if (!row) return null;
+  const bytes = row.bytes instanceof ArrayBuffer ? new Uint8Array(row.bytes) : new Uint8Array(row.bytes);
+  return { type: row.content_type, bytes };
 }
 
 export async function myPublicLists(db: D1Database, userId: string): Promise<PublicListInfo[]> {
@@ -71,7 +109,10 @@ export async function myPublicLists(db: D1Database, userId: string): Promise<Pub
 
 // ---- the public page ----
 
-interface PageList { user_id: string; list_id: string; options: string; updated_at: number; name: string; category: string; owner: string | null; picture: string | null }
+interface PageList {
+  user_id: string; list_id: string; options: string; updated_at: number; name: string; category: string;
+  owner: string | null; picture: string | null; og_updated_at: number | null; og_type: string | null;
+}
 interface PageItem {
   title: string; subtitle: string | null; year: number | null; image_url: string | null; category: string;
   status: string; rating: number | null; notes: string | null; pinned: number;
@@ -82,10 +123,12 @@ export async function publicListBySlug(db: D1Database, slug: string): Promise<Pa
   if (!/^[0-9A-Za-z]{10}$/.test(slug)) return null;
   return db
     .prepare(
-      `SELECT p.user_id, p.list_id, p.options, p.updated_at, l.name, l.category, u.name AS owner, u.picture_url AS picture
+      `SELECT p.user_id, p.list_id, p.options, p.updated_at, l.name, l.category, u.name AS owner, u.picture_url AS picture,
+              o.updated_at AS og_updated_at, o.content_type AS og_type
        FROM public_list p
        JOIN shelf_list l ON l.user_id = p.user_id AND l.id = p.list_id AND l.deleted = 0
        JOIN app_user u ON u.id = p.user_id
+       LEFT JOIN public_list_og o ON o.user_id = p.user_id AND o.list_id = p.list_id
        WHERE p.slug = ? AND p.revoked = 0`,
     )
     .bind(slug)
@@ -171,7 +214,9 @@ export function renderPublicList(list: PageList, items: PageItem[], origin: stri
   const covers = items.map((i) => safeUrl(i.image_url)).filter((u): u is string => !!u);
   const title = escapeHtml(list.name);
   const description = escapeHtml(`${count}${owner ? ` · by ${owner}` : ""} on ${appName}`);
-  const ogImage = covers[0];
+  // The app-rendered card when there is one (versioned URL so chat apps refetch it), else the first cover.
+  const card = list.og_updated_at != null ? `${pageUrl}/og.${list.og_type === "image/png" ? "png" : "jpg"}?v=${list.og_updated_at}` : null;
+  const ogImage = card ?? covers[0];
   const avatar = safeUrl(list.picture);
 
   const rows = items
@@ -198,6 +243,7 @@ ${chip || rating ? `<div class="row">${chip}${rating}</div>` : ""}${notes}</div>
 <meta property="og:title" content="${title}"><meta property="og:description" content="${description}">
 <meta property="og:url" content="${escapeHtml(pageUrl)}">
 ${ogImage ? `<meta property="og:image" content="${escapeHtml(ogImage)}"><meta name="twitter:image" content="${escapeHtml(ogImage)}">` : ""}
+${card ? `<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:type" content="${list.og_type === "image/png" ? "image/png" : "image/jpeg"}"><meta property="og:image:alt" content="${title}">` : ""}
 <meta name="twitter:card" content="${ogImage ? "summary_large_image" : "summary"}">
 <meta name="twitter:title" content="${title}"><meta name="twitter:description" content="${description}">
 <style>${STYLE}</style></head><body><main>
