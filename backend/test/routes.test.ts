@@ -101,6 +101,28 @@ describe("routes", () => {
     expect(upstream).toHaveBeenCalledTimes(1);
   });
 
+  it("proxies Kitsu cover images with CORS for the web app, and nothing else", async () => {
+    const upstream = mockFetch(() => ({ body: "JPEGDATA", contentType: "image/jpeg" }));
+    const cover = encodeURIComponent("https://media.kitsu.app/anime/poster_images/12/large.jpg");
+    const res = await call(`/v1/img?url=${cover}`);
+    expect(res.status).toBe(200);
+    expect(res.headers.get("Content-Type")).toBe("image/jpeg");
+    expect(res.headers.get("Access-Control-Allow-Origin")).toBe("*");
+    expect(await res.text()).toBe("JPEGDATA");
+    expect(String(upstream.mock.calls[0]![0])).toBe("https://media.kitsu.app/anime/poster_images/12/large.jpg");
+
+    expect((await call(`/v1/img?url=${encodeURIComponent("https://evil.example/x.jpg")}`)).status).toBe(403);
+    expect((await call(`/v1/img?url=${encodeURIComponent("http://media.kitsu.app/x.jpg")}`)).status).toBe(400);
+    expect((await call("/v1/img?url=nope")).status).toBe(400);
+    expect(upstream).toHaveBeenCalledTimes(1);
+  });
+
+  it("refuses non-image responses from the image proxy", async () => {
+    mockFetch(() => ({ body: "<html>", contentType: "text/html" }));
+    const res = await call(`/v1/img?url=${encodeURIComponent("https://media.kitsu.app/manga/poster_images/8/large.jpg")}`);
+    expect(res.status).toBe(415);
+  });
+
   it("maps provider failures to 502 when nothing is cached", async () => {
     mockFetch(() => ({ status: 500, body: "boom" }));
     const res = await call("/v1/search?category=anime&q=frieren");

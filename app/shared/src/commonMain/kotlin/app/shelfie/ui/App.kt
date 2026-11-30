@@ -51,7 +51,11 @@ fun App() {
     setSingletonImageLoaderFactory { context ->
         // Item artwork is loaded straight from provider URLs; images are never stored by us.
         ImageLoader.Builder(context)
-            .components { add(KtorNetworkFetcherFactory()) }
+            .components {
+                // The web app needs CORS for every image; hosts without it go through the Worker's /v1/img.
+                add(app.shelfie.ui.platform.CorsSafeImageMapper(app.shelfie.ui.platform.imageProxyOrigin))
+                add(KtorNetworkFetcherFactory())
+            }
             // Explicit size so decoded artwork stays cached on every platform (the web decodes off-thread
             // and copies each bitmap back, so a cache miss there is expensive).
             .memoryCache { coil3.memory.MemoryCache.Builder().maxSizeBytes(64L * 1024 * 1024).build() }

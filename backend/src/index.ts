@@ -10,9 +10,10 @@ import {
 import { deleteAccount, MAX_BODY_BYTES, MAX_PUSH_ROWS, countRows, pull, push, SyncRequest } from "./sync";
 import { CatalogCache, type CacheSource } from "./cache";
 import { categoryInfo, markDown, providerById, searchChain, selectProvider } from "./providers";
-import { createContext, isOutage, ProviderError } from "./providers/types";
+import { createContext, isOutage, ProviderError, userAgent } from "./providers/types";
 import { ItemParams, ItemQuery, SearchQuery, type SearchResponse } from "./schema";
 import { fetchPreview, PreviewError } from "./preview";
+import { fetchProxiedImage, ImageProxyError, proxiedImageUrl } from "./imageProxy";
 import {
   MAX_OG_BYTES, imageType, ogImage, saveOgImage, myPublicLists, publicListBySlug, publicListItems, publish, PublishBody, sharedListJson, PublishError, renderNotFound, renderPublicList,
   unpublish, type PublicListInfo,
@@ -103,6 +104,32 @@ app.get("/v1/search", async (c) => {
 });
 
 /** GET /v1/items/:source/:externalId?category=tv. Full details, including TV seasons and episodes. */
+/**
+ * GET /v1/img?url=... Cover images from hosts that send no CORS headers (Kitsu), for the web app, whose
+ * image loader uses fetch(). Allowlisted hosts only; cached a week at the edge, never stored.
+ */
+app.get("/v1/img", async (c) => {
+  let url: URL;
+  try {
+    url = proxiedImageUrl(c.req.query("url"));
+  } catch (e) {
+    if (e instanceof ImageProxyError) return c.json({ error: e.code }, e.status);
+    throw e;
+  }
+  const edge = typeof caches !== "undefined" ? caches.default : undefined;
+  const key = new Request(`https://img.shelfie.internal/?url=${encodeURIComponent(url.toString())}`);
+  const hit = await edge?.match(key);
+  if (hit) return new Response(hit.body, hit);
+  try {
+    const res = await fetchProxiedImage(url, userAgent(c.env.APP_NAME));
+    if (edge) c.executionCtx.waitUntil(edge.put(key, res.clone()));
+    return res;
+  } catch (e) {
+    if (e instanceof ImageProxyError) return c.json({ error: e.code }, e.status);
+    throw e;
+  }
+});
+
 /** Link preview for the share sheet: title, description, image and a provider match. Cached a day at the edge. */
 app.get("/v1/preview", async (c) => {
   const url = c.req.query("url") ?? "";
