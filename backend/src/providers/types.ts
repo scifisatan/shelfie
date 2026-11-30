@@ -6,6 +6,18 @@ export class ProviderError extends Error {
   }
 }
 
+/** Sent upstream so providers can identify (and contact) us; AniList and Open Library ask for this. */
+export const APP_VERSION = "0.2.0";
+export const APP_URL = "https://shelfie.abi-stha-129.workers.dev";
+export const userAgent = (appName: string) => `${appName}/${APP_VERSION} (+${APP_URL})`;
+
+/** Upstream failures worth trying another provider for: blocked, rate limited, down or unreachable. */
+export function isOutage(e: unknown): boolean {
+  if (!(e instanceof ProviderError)) return false;
+  const s = e.status;
+  return s === undefined || s === 401 || s === 403 || s === 408 || s === 429 || s >= 500;
+}
+
 export interface ProviderContext {
   env: Env;
   /** GET/POST JSON with a timeout and the app's User-Agent. Throws ProviderError on non-2xx. */
@@ -32,21 +44,25 @@ export function createContext(env: Env, timeoutMs = 8000): ProviderContext {
     env,
     async fetchJson<T>(url: string, init: RequestInit = {}): Promise<T> {
       const headers = new Headers(init.headers);
-      headers.set("User-Agent", env.APP_NAME);
+      headers.set("User-Agent", userAgent(env.APP_NAME));
       if (!headers.has("Accept")) headers.set("Accept", "application/json");
       let res: Response;
       try {
         res = await fetch(url, { ...init, headers, signal: AbortSignal.timeout(timeoutMs) });
       } catch (e) {
-        throw new ProviderError(`upstream unreachable: ${(e as Error).message}`);
+        throw new ProviderError(`upstream unreachable (${new URL(url).host}): ${(e as Error).message}`);
       }
-      if (!res.ok) throw new ProviderError(`upstream status ${res.status}`, res.status);
+      if (!res.ok) {
+        // Drain the body so the connection is released; keep the upstream host in the message for logs.
+        await res.body?.cancel().catch(() => {});
+        throw new ProviderError(`upstream status ${res.status} from ${new URL(url).host}`, res.status);
+      }
       // iTunes answers JSON as text/javascript, so parse the text rather than trusting the content type.
       const text = await res.text();
       try {
         return JSON.parse(text) as T;
       } catch {
-        throw new ProviderError("upstream returned invalid JSON");
+        throw new ProviderError(`upstream returned invalid JSON from ${new URL(url).host}`);
       }
     },
   };

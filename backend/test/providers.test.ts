@@ -1,5 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { aniList } from "../src/providers/anilist";
+import { appleBooks } from "../src/providers/applebooks";
+import { jikan } from "../src/providers/jikan";
+import { kitsu } from "../src/providers/kitsu";
 import { selectProvider } from "../src/providers";
 import { iTunes } from "../src/providers/itunes";
 import { openLibrary } from "../src/providers/openlibrary";
@@ -7,11 +10,15 @@ import { photon } from "../src/providers/photon";
 import { rawg } from "../src/providers/rawg";
 import { tmdb } from "../src/providers/tmdb";
 import { tvMaze } from "../src/providers/tvmaze";
-import { createContext, ProviderError } from "../src/providers/types";
+import { createContext, isOutage, ProviderError } from "../src/providers/types";
 import { CatalogItem } from "../src/schema";
 import { markdownToText, plainText, yearOf } from "../src/text";
 import anilistDetails from "./fixtures/anilist_details.json";
 import anilistSearch from "./fixtures/anilist_search.json";
+import appleBooksSearch from "./fixtures/apple_books_search.json";
+import jikanManga from "./fixtures/jikan_search_manga.json";
+import kitsuAnime from "./fixtures/kitsu_search_anime.json";
+import kitsuManga from "./fixtures/kitsu_search_manga.json";
 import itunesAlbums from "./fixtures/itunes_albums.json";
 import itunesPodcasts from "./fixtures/itunes_podcasts.json";
 import olRedirect from "./fixtures/open_library_redirect.json";
@@ -49,7 +56,7 @@ describe("Open Library", () => {
       imageUrl: "https://covers.openlibrary.org/b/id/11481354-L.jpg", metadata: { pageCount: 592 },
     });
     expect(hits[0]!.metadata.genres!.some((g) => g.includes(":"))).toBe(false);
-    expect(new Headers(calls.mock.calls[0]![1]!.headers).get("User-Agent")).toBe("Shelfie");
+    expect(new Headers(calls.mock.calls[0]![1]!.headers).get("User-Agent")).toBe("Shelfie/0.2.0 (+https://shelfie.abi-stha-129.workers.dev)");
 
     const d = await openLibrary.details(ctx(), "OL893415W", "books");
     expect(d!.externalId).toBe("OL893414W");
@@ -195,5 +202,60 @@ describe("text helpers", () => {
     const md = "**From the *New York Times* bestselling author**, a [novel](https://x.test) of _labyrinths_.\r\n\r\n----------\r\n([source][1])\r\n\r\n[1]: https://example.test/piranesi";
     expect(markdownToText(md)).toBe("From the New York Times bestselling author, a novel of labyrinths.");
     expect(markdownToText("snake_case_name stays")).toBe("snake_case_name stays");
+  });
+});
+
+describe("Kitsu (AniList fallback)", () => {
+  it("parses anime and manga search with JSON:API headers", async () => {
+    const calls = mockFetch((url) => (url.pathname.endsWith("/manga") ? kitsuManga : kitsuAnime));
+    const anime = await kitsu.search(ctx(), "frieren", "anime", 2);
+    valid(anime);
+    expect(anime[0]).toMatchObject({
+      source: "kitsu", externalId: "46474", category: "anime", title: "Frieren: Beyond Journey’s End", year: 2023,
+      metadata: { episodeCount: 28, runtimeMinutes: 24, format: "TV series", status: "Finished", providerRating: 8.9 },
+    });
+    const url = new URL(calls.mock.calls[0]![0] as string);
+    expect(url.searchParams.get("filter[text]")).toBe("frieren");
+    expect(url.searchParams.get("page[offset]")).toBe("20");
+    expect(new Headers(calls.mock.calls[0]![1]!.headers).get("Accept")).toBe("application/vnd.api+json");
+
+    const manga = await kitsu.search(ctx(), "berserk", "manga", 1);
+    valid(manga);
+    expect(manga[0]).toMatchObject({ category: "manga", title: "Berserk", creator: "Kentarou Miura", year: 1989 });
+    expect(await kitsu.details(ctx(), "../x", "anime")).toBeUndefined();
+  });
+});
+
+describe("Jikan (last anime/manga fallback)", () => {
+  it("parses manga search", async () => {
+    const calls = mockFetch(() => jikanManga);
+    const hits = await jikan.search(ctx(), "berserk", "manga", 2);
+    valid(hits);
+    expect(hits[0]).toMatchObject({
+      source: "jikan", externalId: "2", category: "manga", title: "Berserk", creator: "Kentarou Miura", year: 1989,
+      metadata: { providerRating: 9.5, status: "Releasing", format: "Manga", genres: ["Action", "Adventure"] },
+    });
+    const url = new URL(calls.mock.calls[0]![0] as string);
+    expect(url.pathname).toBe("/v4/manga");
+    expect(url.searchParams.get("page")).toBe("2");
+  });
+});
+
+describe("Apple Books (Open Library fallback)", () => {
+  it("parses ebook search", async () => {
+    mockFetch(() => appleBooksSearch);
+    const hits = await appleBooks.search(ctx(), "dune", "books", 1);
+    valid(hits);
+    expect(hits[0]).toMatchObject({ source: "applebooks", externalId: "597944491", category: "books", title: "Dune", creator: "Frank Herbert", year: 1975 });
+    expect(hits[0]!.imageUrl).toMatch(/600x600bb\.jpg$/);
+    expect(hits[0]!.metadata.genres).not.toContain("Books");
+  });
+});
+
+describe("isOutage", () => {
+  it("treats blocks, rate limits, server errors and network failures as outages", () => {
+    for (const s of [403, 429, 500, 521, undefined]) expect(isOutage(new ProviderError("x", s))).toBe(true);
+    for (const s of [400, 404]) expect(isOutage(new ProviderError("x", s))).toBe(false);
+    expect(isOutage(new Error("bug"))).toBe(false);
   });
 });

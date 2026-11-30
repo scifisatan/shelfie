@@ -58,6 +58,7 @@ class MetadataService(
     companion object {
         private val NAMES = mapOf(
             "tmdb" to "TMDB", "tvmaze" to "TVmaze", "openlibrary" to "Open Library", "anilist" to "AniList",
+            "kitsu" to "Kitsu", "jikan" to "MyAnimeList", "applebooks" to "Apple Books",
             "itunes" to "Apple Music", "rawg" to "RAWG", "photon" to "OpenStreetMap",
         )
 

@@ -9,8 +9,8 @@ import {
 } from "./auth";
 import { deleteAccount, MAX_BODY_BYTES, MAX_PUSH_ROWS, countRows, pull, push, SyncRequest } from "./sync";
 import { CatalogCache, type CacheSource } from "./cache";
-import { categoryInfo, providerById, selectProvider } from "./providers";
-import { createContext, ProviderError } from "./providers/types";
+import { categoryInfo, markDown, providerById, searchChain, selectProvider } from "./providers";
+import { createContext, isOutage, ProviderError } from "./providers/types";
 import { ItemParams, ItemQuery, SearchQuery, type SearchResponse } from "./schema";
 import { fetchPreview, PreviewError } from "./preview";
 import {
@@ -77,15 +77,29 @@ app.get("/v1/search", async (c) => {
   if (await rateLimited(c)) return c.json({ error: "rate_limited" }, 429);
 
   const ctx = createContext(c.env);
-  try {
-    const cached = await cacheFor(c).search(category, q, page, provider.id, () => provider.search(ctx, q, category, page));
-    const body: SearchResponse = {
-      category, query: q, page, source: provider.id, sourceName: provider.name, notice, results: cached.value.results,
-    };
-    return respond(c, body, cached.source, cached.fetchedAt);
-  } catch (e) {
-    return upstreamError(c, e);
+  // Try the preferred provider, then fallbacks when it is down or blocks the Worker (AniList and Open Library do at times).
+  const chain = searchChain(category, c.env).filter((p) => q.length >= (p.minQueryLength ?? 0));
+  const failed: string[] = [];
+  let lastError: unknown;
+  for (const p of chain) {
+    try {
+      const cached = await cacheFor(c).search(category, q, page, p.id, () => p.search(ctx, q, category, page));
+      const fallbackNotice = failed.length || p.id !== provider.id
+        ? `${failed.length ? failed.join(", ") : provider.name} is unavailable right now; showing ${p.name} results.`
+        : undefined;
+      const body: SearchResponse = {
+        category, query: q, page, source: p.id, sourceName: p.name, notice: fallbackNotice ?? notice, results: cached.value.results,
+      };
+      return respond(c, body, cached.source, cached.fetchedAt);
+    } catch (e) {
+      lastError = e;
+      if (!isOutage(e)) break;
+      console.warn(`search: ${p.id} failed (${(e as Error).message}); trying the next provider`);
+      markDown(p);
+      failed.push(p.name);
+    }
   }
+  return upstreamError(c, lastError ?? new ProviderError("no provider answered"));
 });
 
 /** GET /v1/items/:source/:externalId?category=tv. Full details, including TV seasons and episodes. */
