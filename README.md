@@ -171,8 +171,10 @@ Routes (all Zod-validated, JSON, CORS for GET):
 - Everything else is served from the built web app (Workers static assets, SPA fallback). Build it
   first with `./gradlew :webApp:wasmJsBrowserDistribution` so `wrangler dev` serves the UI too.
 
-Providers: TMDB (movies, TV), TVmaze (TV fallback), RAWG (games), Open Library (books), AniList
-(anime, manga), iTunes (albums, podcasts), Photon/OpenStreetMap (places). Board games stay manual for
+Providers: TMDB (movies, TV), TVmaze (TV fallback), RAWG (games), Open Library (books; Apple Books
+fallback), AniList (anime, manga; Kitsu then Jikan/MyAnimeList fallbacks), iTunes (albums, podcasts),
+Photon/OpenStreetMap (places). When a provider is blocked, rate limited or down (401/403/408/429/5xx,
+timeout), search tries the next one for the category and skips the failed one for 5 minutes. Board games stay manual for
 now: the BoardGameGeek XML API needs a registered token. Wines, beers and links are manual.
 Images are always the provider's URLs and are never stored.
 

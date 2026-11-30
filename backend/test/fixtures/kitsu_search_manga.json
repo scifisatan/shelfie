@@ -1,0 +1,74 @@
+{
+  "data": [
+    {
+      "id": "8",
+      "type": "manga",
+      "attributes": {
+        "canonicalTitle": "Berserk",
+        "titles": {
+          "en": "Berserk",
+          "en_jp": "Berserk"
+        },
+        "startDate": "1989-08-25",
+        "subtype": "manga",
+        "status": "current",
+        "chapterCount": null,
+        "volumeCount": 0,
+        "averageRating": "84.92",
+        "posterImage": {
+          "large": "https://media.kitsu.app/manga/8/poster_image/large-f598ed525107bcb69ebda5bf36c6910d.jpeg"
+        },
+        "slug": "berserk"
+      },
+      "relationships": {
+        "staff": {
+          "data": [
+            {
+              "type": "mediaStaff",
+              "id": "160603"
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "included": [
+    {
+      "id": "160603",
+      "type": "mediaStaff",
+      "attributes": {
+        "role": "Story & Art"
+      },
+      "relationships": {
+        "person": {
+          "data": {
+            "type": "people",
+            "id": "1677"
+          }
+        }
+      }
+    },
+    {
+      "id": "159845",
+      "type": "mediaStaff",
+      "attributes": {
+        "role": "Story & Art"
+      },
+      "relationships": {
+        "person": {
+          "data": {
+            "type": "people",
+            "id": "1677"
+          }
+        }
+      }
+    },
+    {
+      "id": "1677",
+      "type": "people",
+      "attributes": {
+        "name": "Kentarou Miura"
+      }
+    }
+  ]
+}

@@ -1,0 +1,42 @@
+{
+  "pagination": {
+    "has_next_page": false
+  },
+  "data": [
+    {
+      "mal_id": 2,
+      "url": "https://myanimelist.net/manga/2/Berserk",
+      "images": {
+        "jpg": {
+          "image_url": "https://cdn.myanimelist.net/images/manga/1/157897.jpg",
+          "large_image_url": "https://cdn.myanimelist.net/images/manga/1/157897l.jpg"
+        }
+      },
+      "title": "Berserk",
+      "title_english": "Berserk",
+      "type": "Manga",
+      "chapters": null,
+      "volumes": null,
+      "status": "Publishing",
+      "score": 9.47,
+      "synopsis": "Guts, a former mercenary...",
+      "published": {
+        "from": "1989-08-25T00:00:00+00:00"
+      },
+      "authors": [
+        {
+          "mal_id": 1868,
+          "name": "Miura, Kentarou"
+        }
+      ],
+      "genres": [
+        {
+          "name": "Action"
+        },
+        {
+          "name": "Adventure"
+        }
+      ]
+    }
+  ]
+}

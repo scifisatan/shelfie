@@ -1,7 +1,10 @@
 import { createExecutionContext, env, waitOnExecutionContext } from "cloudflare:test";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import app from "../src/index";
+import { resetCooldowns } from "../src/providers";
 import { SearchResponse } from "../src/schema";
+import appleBooksSearch from "./fixtures/apple_books_search.json";
+import kitsuAnime from "./fixtures/kitsu_search_anime.json";
 import tvmazeSearch from "./fixtures/tvmaze_search.json";
 import tvmazeShow from "./fixtures/tvmaze_show.json";
 import { mockFetch } from "./helpers";
@@ -14,6 +17,7 @@ async function call(path: string, overrides: Partial<Env> = {}) {
 }
 
 beforeEach(async () => {
+  resetCooldowns();
   await env.DB.batch([env.DB.prepare("DELETE FROM search_cache"), env.DB.prepare("DELETE FROM catalog_item")]);
 });
 afterEach(() => vi.restoreAllMocks());
@@ -66,6 +70,35 @@ describe("routes", () => {
     expect((await call("/v1/items/bgg/13")).status).toBe(404);
     expect((await call("/v1/items/tvmaze/..%2f..")).status).toBe(400);
     expect((await call("/v1/items/tvmaze/1?category=books")).status).toBe(400);
+  });
+
+  it("falls back to Kitsu when AniList blocks the Worker, then skips AniList for a while", async () => {
+    const upstream = mockFetch((url) => (url.host === "graphql.anilist.co" ? { status: 403, body: "Forbidden" } : kitsuAnime));
+    const res = await call("/v1/search?category=anime&q=sousou");
+    expect(res.status).toBe(200);
+    const body = SearchResponse.parse(await res.json());
+    expect(body).toMatchObject({ source: "kitsu", sourceName: "Kitsu" });
+    expect(body.notice).toContain("AniList is unavailable");
+    expect(body.results[0]!.source).toBe("kitsu");
+
+    await call("/v1/search?category=anime&q=dandadan");
+    const hosts = upstream.mock.calls.map((c) => new URL(c[0] as string).host);
+    expect(hosts).toEqual(["graphql.anilist.co", "kitsu.app", "kitsu.app"]);
+  });
+
+  it("falls back to Apple Books when Open Library is down", async () => {
+    mockFetch((url) => (url.host === "openlibrary.org" ? { status: 521, body: "" } : appleBooksSearch));
+    const res = await call("/v1/search?category=books&q=dune");
+    expect(res.status).toBe(200);
+    const body = SearchResponse.parse(await res.json());
+    expect(body).toMatchObject({ source: "applebooks", sourceName: "Apple Books" });
+    expect(body.results[0]!.title).toBe("Dune");
+  });
+
+  it("does not fall back on client errors", async () => {
+    const upstream = mockFetch(() => ({ status: 400, body: "{}" }));
+    expect((await call("/v1/search?category=anime&q=mushishi")).status).toBe(502);
+    expect(upstream).toHaveBeenCalledTimes(1);
   });
 
   it("maps provider failures to 502 when nothing is cached", async () => {
